@@ -5,7 +5,7 @@ Hướng dẫn cho Gemini khi làm việc trong repo Customer Radar. Hiểu sâu
 ## Đọc trước khi sửa
 
 1. [CLAUDE.md](CLAUDE.md): lệnh chạy, kiến trúc (hai kho dữ liệu, Trust Layer, worker tính ngữ cảnh, đăng nhập), luật prod. Áp dụng nguyên cho Gemini.
-2. Việc đang giao: [KE-HOACH-QUAN-GIA.md](KE-HOACH-QUAN-GIA.md) (quản gia 24/7 qua Zalo). Làm đúng thứ tự giai đoạn ở mục 9, ghi nhật ký vào mục 12, báo cáo theo mục 11 rồi dừng.
+2. Việc đang giao (20/11): [KE-HOACH-QUAN-TRI-MAY-CHU.md](KE-HOACH-QUAN-TRI-MAY-CHU.md) (tài khoản quản trị máy chủ và bàn điều khiển tài khoản). Làm đúng thứ tự giai đoạn ở mục 7, báo cáo vào `BAO-CAO-QUAN-TRI.md` theo mục 11. Việc cũ đã xong: [KE-HOACH-QUAN-GIA.md](KE-HOACH-QUAN-GIA.md).
 3. Việc giao diện: [DESIGN.md](DESIGN.md) (hệ thiết kế đã khóa) và [KE-HOACH-GIAO-DIEN.md](KE-HOACH-GIAO-DIEN.md) mục 1, 2, 8.
 
 ## Luật không được phá
