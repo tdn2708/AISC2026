@@ -52,7 +52,7 @@ Lỗi tìm thấy ở bản 1 (chụp theo nấc cuộn): giá "199.000 đ" và 
 Đổi ở bản 2:
 - Hero ba lớp sâu (tiêu chuẩn hero-depth): ảnh Tổng quan lùi phía sau (mờ dần, trôi chậm), bậc thang giá ở giữa, khối số liệu live trên kính nổi phía trước (trôi nhanh); cả cụm nghiêng tối đa 2,5 độ theo chuột; lớp không khí của hệ phía sau trang.
 - Đỉnh: một giá trị tiến độ làm mượt theo thời gian (120 ms) ghi thẳng vào biến CSS. Rãnh chạy dọc ba nhóm, chạm tới đâu ổ khóa (vẽ một nét, quai bật lên) mở tới đó kèm vệt sáng quét qua dòng; bộ ba ảnh app thật xếp chồng, gói đang xem lên trước, gói đã qua chìm xuống phía sau. Kéo ngược chạy ngược lại, không có khung nào dựng lại.
-- So sánh: cột Shop có live là một dải nền mực, đầu cột có giá.
-- Chọn gói: ba thẻ hiện nối nhau.
+- So sánh: cột Shop có live là một dải nền mực; giá không lặp ở bảng (đã nói ở hero, cảnh ghim và thẻ).
+- Chọn gói: ba thẻ hiện nối nhau, mỗi thẻ hai ý (bảng so sánh ngay trên đã đủ chi tiết), để mỗi màn dưới 80 chữ.
 
 Đường cảm giác giữ nguyên; đỉnh vẫn ở cảnh ghim (3,4 vh, dài nhất trang).
