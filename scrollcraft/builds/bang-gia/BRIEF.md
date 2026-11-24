@@ -42,3 +42,17 @@ Self-authored under explicit creative delegation. Người dùng (2026-11-24) ch
 - Ngữ pháp mới "Bậc thang mở khóa": bậc giá tăng dần là xương sống; một cảnh ghim duy nhất; cấm video, cấm bộ đếm đếm lên, cấm số khách hay lời chứng thực.
 - Chữ ký: rãnh mở khóa (`.pg-rail`) chia thanh cuộn của cảnh ghim thành ba phần, mỗi phần lật ổ khóa của ba tính năng và lau ảnh app thật vào khung; bấm một điểm trên rãnh cuộn tới đúng bậc đó.
 - Giảm chuyển động: ba bậc xếp tĩnh, mọi tính năng và ảnh hiện sẵn.
+
+## Bản 2 (2026-11-24 tối)
+
+Người dùng: "Hoàn thiện và upgrade trang bảng giá cho nó trông xịn xò và chuyên nghiệp hơn đi, hiệu ứng chuyển cảnh cũng mượt mà hơn một tí. Trang hiện tại đang lỗi khá nhiều và nhìn nó trông quá đơn giản."
+
+Lỗi tìm thấy ở bản 1 (chụp theo nấc cuộn): giá "199.000 đ" và "499.000 đ" tràn khỏi bậc ở 1440; bậc "0" bị tách "đ" xuống dòng; cảnh ghim đổi bậc bằng cách dựng lại khung nên ảnh và chữ nhảy cụt, kéo ngược cũng nhảy; ảnh gói Dùng thử là dải dẹt chữ quá nhỏ; neo "Mỗi gói mở gì" dừng ở mép cảnh ghim nên mọi ổ khóa còn đóng; giá trong bảng so sánh trên điện thoại rớt "đ" xuống dòng.
+
+Đổi ở bản 2:
+- Hero ba lớp sâu (tiêu chuẩn hero-depth): ảnh Tổng quan lùi phía sau (mờ dần, trôi chậm), bậc thang giá ở giữa, khối số liệu live trên kính nổi phía trước (trôi nhanh); cả cụm nghiêng tối đa 2,5 độ theo chuột; lớp không khí của hệ phía sau trang.
+- Đỉnh: một giá trị tiến độ làm mượt theo thời gian (120 ms) ghi thẳng vào biến CSS. Rãnh chạy dọc ba nhóm, chạm tới đâu ổ khóa (vẽ một nét, quai bật lên) mở tới đó kèm vệt sáng quét qua dòng; bộ ba ảnh app thật xếp chồng, gói đang xem lên trước, gói đã qua chìm xuống phía sau. Kéo ngược chạy ngược lại, không có khung nào dựng lại.
+- So sánh: cột Shop có live là một dải nền mực, đầu cột có giá.
+- Chọn gói: ba thẻ hiện nối nhau.
+
+Đường cảm giác giữ nguyên; đỉnh vẫn ở cảnh ghim (3,4 vh, dài nhất trang).
