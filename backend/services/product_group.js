@@ -17,6 +17,7 @@
 
 const SOURCE_LABEL = {
   field: 'danh mục ghi trên dữ liệu',
+  type: 'loại hàng đọc từ tên sản phẩm',
   name: 'suy từ tên sản phẩm',
   product: 'từng sản phẩm riêng',
   shop: 'cả shop (dữ liệu không có tên sản phẩm)'
@@ -54,8 +55,23 @@ const tidy = (s) => {
  * @returns {(f) => { key: string, label: string, source: keyof SOURCE_LABEL }}
  */
 function buildGrouper(items) {
+  // Danh mục gom nhiều loại hàng (thường là từ khóa thương hiệu dùng khi tự thu thập kho riêng
+  // của shop: lò vi sóng, máy xay, nồi chiên cùng một danh mục) thì không phải mảng hàng:
+  // chia lại theo loại hàng đọc từ tên (taxonomy.productTypeOf), tên không đọc được loại thì suy từ tên.
+  const { productTypeOf } = require('./taxonomy');
+  const typesByField = new Map();
+  for (const f of items) {
+    if (!f.productCategory || !f.productName) continue;
+    const t = f.productType || productTypeOf(f.productName);
+    if (!t) continue;
+    const k = tidy(f.productCategory).toLowerCase();
+    if (!typesByField.has(k)) typesByField.set(k, new Set());
+    typesByField.get(k).add(t);
+  }
+  const mixedField = (f) => (typesByField.get(tidy(f.productCategory).toLowerCase())?.size || 0) >= 2;
+
   const names = new Set();
-  for (const f of items) if (f.productName && !f.productCategory) names.add(f.productName);
+  for (const f of items) if (f.productName && (!f.productCategory || mixedField(f))) names.add(f.productName);
 
   // Đếm mỗi tiền tố (2 đến 4 âm tiết) xuất hiện ở bao nhiêu tên KHÁC NHAU
   const prefixCount = new Map();
@@ -82,6 +98,11 @@ function buildGrouper(items) {
   }
 
   return (f) => {
+    if (f.productCategory && mixedField(f) && f.productName) {
+      const t = f.productType || productTypeOf(f.productName);
+      if (t) return { key: `type:${t.toLowerCase()}`, label: t, source: 'type' };
+      return byName.get(f.productName);
+    }
     if (f.productCategory) {
       const label = tidy(f.productCategory);
       return { key: `field:${label.toLowerCase()}`, label, source: 'field' };

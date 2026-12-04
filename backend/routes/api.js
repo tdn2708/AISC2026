@@ -1144,9 +1144,25 @@ router.get('/onboarding', wrap(async (req, res) => {
 }));
 
 /** Customer Radar giúp shop được bao nhiêu trong 30 ngày (services/value_summary.js) */
+/** Giá trị cho shop + tác động kinh doanh (dùng chung cho GET /value và trợ lý) */
+async function valueAndImpact(req, ctx) {
+  const vs = require('../services/value_summary');
+  // Kho thật: tác động kinh doanh từ số bán thật (ảnh chụp sản phẩm trên sàn, đơn nạp file).
+  // Kho riêng của shop so thêm với sản phẩm cùng loại trong kho thật dùng chung.
+  let impact = null;
+  if (req.workspace === 'real') {
+    const tenants = require('../services/tenants');
+    const sharedReal = tenants.isTenantKey(req.wsKey) ? tenants.dbForKey('real') : null;
+    const peerCtx = sharedReal && sharedReal.databaseName !== req.db.databaseName ? await getContext(sharedReal) : null;
+    impact = await vs.impactForContext(req.db, ctx, { peerDb: peerCtx ? sharedReal : null, peerCtx });
+  }
+  const value = await vs.valueForContext(req.db, ctx, { windowDays: 30, productSales: impact?.products || [] });
+  return { ...value, impact };
+}
+
 router.get('/value', wrap(async (req, res) => {
   const ctx = await getContext(req.db);
-  res.json(await require('../services/value_summary').valueForContext(req.db, ctx, { windowDays: 30 }));
+  res.json(await valueAndImpact(req, ctx));
 }));
 
 router.get('/recommendations', wrap(async (req, res) => {
@@ -2223,7 +2239,16 @@ router.post('/chat', llmLimit, wrap(async (req, res) => {
   // Câu hỏi về livestream: lấy trước dữ kiện phiên live, gắn vào một bản ngữ
   // cảnh riêng của request (không sửa ngữ cảnh dùng chung đang được nhớ)
   let ctx = baseCtx;
-  if (chatEngine.routeIntent(message).intent.id === 'live') {
+  const intentId = chatEngine.routeIntent(message).intent.id;
+  if (intentId === 'impact') {
+    try {
+      const v = await valueAndImpact(req, baseCtx);
+      ctx = Object.assign(Object.create(baseCtx), { impact: v.impact, value: v });
+    } catch (e) {
+      console.warn('[CHAT] Không tính được tác động kinh doanh:', e.message);
+    }
+  }
+  if (intentId === 'live') {
     try {
       const { liveBriefing } = require('../services/live/brief');
       ctx = Object.assign(Object.create(baseCtx), { live: await liveBriefing(req.db, req.wsKey || req.workspace) });

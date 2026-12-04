@@ -160,6 +160,10 @@ async function collectReal(db, opts = {}, { log = () => {}, onProgress = null, o
         }
         if (token.cancelled) return;
         totals.fetched += raw.length;
+        // Ảnh chụp sản phẩm (giá, số "đã bán") lưu MỖI lượt, kể cả khi không có đánh giá mới:
+        // tốc độ bán thật (business_impact) tính từ chênh lệch giữa các ảnh chụp. Trước 04/12
+        // ảnh chụp chỉ lưu khi có đánh giá mới, nên chuỗi số bán bị đứt.
+        if (db) await db.collection('products').insertOne({ ...product, snapshotAt: new Date() });
         if (!raw.length) return;
 
         // Lọc trùng TRƯỚC khi gán nhãn: tránh tốn lượt LLM cho các câu đã nằm trong kho
@@ -201,7 +205,6 @@ async function collectReal(db, opts = {}, { log = () => {}, onProgress = null, o
           const { inserted, duplicates } = await saveFeedbacks(db, docs);
           totals.inserted += inserted;
           totals.duplicates += duplicates;
-          await db.collection('products').insertOne({ ...product, snapshotAt: new Date() });
           log(`[${query}] ${product.name.slice(0, 60)}: ${raw.length} đánh giá (${totals.skippedKnown ? `bỏ qua đã có, ` : ''}+${inserted} mới)`);
         } else {
           const complaints = docs.filter((d) => d.category !== 'Other').length;

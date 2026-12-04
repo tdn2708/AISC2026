@@ -2341,7 +2341,7 @@ test('Giá trị cho shop: doanh thu rủi ro chỉ của cảnh báo chưa xử
   assert.strictEqual(v.saved.complaintsAvoided, 15, '(20/60 - 5/60) x 60 = 15 khiếu nại');
   assert.strictEqual(v.saved.avgOrderValue, 300000);
   assert.strictEqual(v.saved.amount, 4500000);
-  assert.deepStrictEqual(v.live, { sessions: 1, revenue: 12000000, lostFlagged: 900000, actionsDone: 1 });
+  assert.deepStrictEqual(v.live, { sessions: 1, orders: 0, revenue: 12000000, lostFlagged: 900000, actionsDone: 1 });
 });
 
 test('Giá trị cho shop: phản hồi nằm trong hai cảnh báo chỉ được tính tiền một lần', () => {
@@ -6325,6 +6325,239 @@ testAsync('B8: liveUplift và báo cáo phiên live so đúng giờ các ngày c
 
   const repLate = await buildReport(reportDb, lateSession);
   assert.ok(repLate.orderUplift && repLate.orderUplift.available === false && repLate.orderUplift.hasOrderBook === true);
+});
+
+// ==================================================================
+// TÁC ĐỘNG KINH DOANH TỪ SỐ BÁN THẬT (services/business_impact.js, 04/12)
+// ==================================================================
+const impactNow = new Date('2026-12-04T00:00:00Z');
+const impactSnap = (pid, name, daysAgo, sold, reviews, extra = {}) => ({
+  productId: pid, name, price: 500000, quantitySold: sold, reviewCount: reviews, query: 'nồi chiên', snapshotAt: new Date(impactNow.getTime() - daysAgo * 86400000), ...extra
+});
+const impactReview = (pid, name, i, issue) => ({
+  _id: `${pid}-${i}`,
+  originalText: `Đánh giá số ${i}`,
+  productName: name,
+  productCategory: 'nồi chiên',
+  sentiment: issue ? 'Negative' : 'Positive',
+  category: issue ? 'ProductQuality' : 'Other',
+  subCategory: issue ? 'TechnicalDefect' : null,
+  rootCauses: issue === 'heat' ? ['WEAK_HEAT'] : [],
+  timestamp: new Date(impactNow.getTime() - (10 + i) * 86400000),
+  trust: { band: 'ACCEPTED', weight: 0.5 },
+  platformFacts: { productId: pid }
+});
+
+test('Tác động: tốc độ bán bỏ khoảng sàn gộp listing (đã bán và số đánh giá nhảy cùng lúc)', () => {
+  const { salesFromSnapshots } = require('../services/business_impact');
+  // Ca thật 04/12: 159 -> 2.409 đã bán và 92 -> 985 đánh giá trong một ngày, sau đó 10 ngày bán thêm 1
+  const snaps = [
+    impactSnap(1, 'Máy sấy A', 30, 159, 92),
+    impactSnap(1, 'Máy sấy A', 24, 2409, 985),
+    impactSnap(1, 'Máy sấy A', 14, 2410, 985)
+  ];
+  const s = salesFromSnapshots(snaps, impactNow).get('1');
+  assert.strictEqual(s.spanDays, 10);
+  assert.strictEqual(s.unitsPer30, 3, 'chỉ tính 1 chiếc / 10 ngày, không tính bước gộp listing');
+  // Hai ảnh chụp cách nhau dưới 7 ngày: chưa đủ để nói tốc độ bán
+  const short = salesFromSnapshots([impactSnap(2, 'B', 5, 100, 10), impactSnap(2, 'B', 1, 110, 11)], impactNow).get('2');
+  assert.strictEqual(short.unitsPer30, null);
+  // Số đã bán giảm (sàn sửa số): bỏ khoảng đó
+  const down = salesFromSnapshots([impactSnap(3, 'C', 20, 500, 50), impactSnap(3, 'C', 10, 400, 50), impactSnap(3, 'C', 0, 430, 52)], impactNow).get('3');
+  assert.strictEqual(down.unitsPer30, 90);
+});
+
+test('Tác động: người mua gặp lỗi = tỉ lệ Wilson x tốc độ bán, cao hơn nhóm chỉ khi qua kiểm định', () => {
+  const { computeImpact } = require('../services/business_impact');
+  const items = [];
+  const snaps = [];
+  // Sản phẩm X: 30/100 đánh giá chê nóng yếu; bán 60 chiếc / 30 ngày
+  for (let i = 0; i < 100; i++) items.push(impactReview(10, 'Nồi chiên X', i, i < 30 ? 'heat' : null));
+  snaps.push(impactSnap(10, 'Nồi chiên X', 20, 1000, 100), impactSnap(10, 'Nồi chiên X', 0, 1040, 104));
+  // Ba sản phẩm cùng loại, mỗi cái 5/100 chê
+  for (const pid of [11, 12, 13]) {
+    for (let i = 0; i < 100; i++) items.push(impactReview(pid, `Nồi chiên Y${pid}`, i, i < 5 ? 'heat' : null));
+    snaps.push(impactSnap(pid, `Nồi chiên Y${pid}`, 20, 800, 100), impactSnap(pid, `Nồi chiên Y${pid}`, 0, 820, 100));
+  }
+  // Rác và đánh giá nghi ảo không được tính
+  items.push({ ...impactReview(10, 'Nồi chiên X', 999, 'heat'), trust: { band: 'SPAM', weight: 0 } });
+  const r = computeImpact({ items, snapshots: snaps, now: impactNow });
+  assert.strictEqual(r.productsMeasured, 4);
+  const row = r.rows.find((x) => x.product === 'Nồi chiên X' && x.issueKey === 'L3:WEAK_HEAT');
+  assert.ok(row, 'có dòng nóng yếu của X');
+  assert.strictEqual(row.hits, 30);
+  assert.strictEqual(row.reviews, 100);
+  assert.strictEqual(row.unitsPer30, 60);
+  assert.strictEqual(row.buyersPer30.est, 18, '30% x 60 chiếc');
+  assert.ok(row.buyersPer30.low < 18 && row.buyersPer30.high > 18, 'có khoảng tin cậy');
+  assert.strictEqual(row.valuePer30.est, 9000000, '18 người x 500.000 đ');
+  assert.strictEqual(row.peer.share, 0.05);
+  assert.strictEqual(row.aboveGroup, true);
+  assert.strictEqual(r.rows[0].aboveGroup, true, 'lỗi cao hơn nhóm xếp đầu');
+  const peerRow = r.rows.find((x) => x.product === 'Nồi chiên Y11' && x.issueKey === 'L3:WEAK_HEAT');
+  assert.strictEqual(peerRow.aboveGroup, false);
+  assert.ok(r.monthly && r.monthly.unitsSold === 60 + 3 * 30);
+  assert.ok(r.method.assumptions.some((s) => /không phải doanh thu đã mất/.test(s)));
+});
+
+test('Tác động: kho riêng của shop so với sản phẩm cùng loại của kho chung; dưới 20 đánh giá thì bỏ', () => {
+  const { computeImpact } = require('../services/business_impact');
+  const own = [];
+  for (let i = 0; i < 40; i++) own.push(impactReview(50, 'Nồi chiên Shop', i, i < 12 ? 'heat' : null));
+  for (let i = 0; i < 10; i++) own.push(impactReview(51, 'Nồi chiên Ít', i, 'heat'));
+  const peerItems = [];
+  for (let i = 0; i < 100; i++) peerItems.push(impactReview(60, 'Nồi chiên Hãng khác', i, i < 3 ? 'heat' : null));
+  for (let i = 0; i < 100; i++) peerItems.push(impactReview(61, 'Nồi chiên Hãng thứ ba', i, i < 3 ? 'heat' : null));
+  const r = computeImpact({
+    items: own,
+    snapshots: [impactSnap(50, 'Nồi chiên Shop', 0, 300, 40), impactSnap(51, 'Nồi chiên Ít', 0, 30, 10)],
+    peerItems,
+    peerSnapshots: [impactSnap(60, 'Nồi chiên Hãng khác', 0, 5000, 100), impactSnap(61, 'Nồi chiên Hãng thứ ba', 0, 4000, 100)],
+    now: impactNow
+  });
+  assert.strictEqual(r.productsMeasured, 1, 'sản phẩm 10 đánh giá không được đo');
+  assert.strictEqual(r.benchmarkProducts, 2);
+  const row = r.rows.find((x) => x.issueKey === 'L3:WEAK_HEAT');
+  // Chỉ đếm đánh giá của thị trường trong cùng khoảng thời gian với 40 đánh giá của shop (ngày 10 đến 49 trước)
+  assert.strictEqual(row.peer.products, 2);
+  assert.strictEqual(row.peer.reviews, 80);
+  assert.strictEqual(row.peer.share, 0.075, '6 chê trên 80 đánh giá cùng kỳ');
+  assert.strictEqual(row.aboveGroup, true, '30% so với 7,5%');
+  assert.strictEqual(row.buyersPer30, null, 'một ảnh chụp: chưa có tốc độ bán');
+  assert.strictEqual(row.buyersLifetime.est, 90, '30% x 300 đã bán');
+  assert.strictEqual(r.monthly, null);
+  assert.ok(!r.rows.some((x) => x.product === 'Nồi chiên Hãng khác'), 'sản phẩm thị trường chỉ làm nền, không thành dòng của shop');
+});
+
+test('Tác động: lỗi cấp 3 không so với sản phẩm CHƯA gán cấp 3 (thiếu nhãn không phải là không hỏng)', () => {
+  const { computeImpact } = require('../services/business_impact');
+  const own = [];
+  for (let i = 0; i < 60; i++) own.push(impactReview(70, 'Nồi chiên Shop L3', i, i < 9 ? 'heat' : null));
+  // Thị trường: có chê lỗi kỹ thuật (cấp 2) nhưng chưa ai gán cấp 3
+  const peerItems = [];
+  for (const pid of [71, 72]) for (let i = 0; i < 60; i++) peerItems.push({ ...impactReview(pid, `Nồi chiên Thị trường ${pid}`, i, i < 6 ? 'tech' : null), rootCauses: [] });
+  const r = computeImpact({ items: own, snapshots: [impactSnap(70, 'Nồi chiên Shop L3', 0, 500, 60)], peerItems, peerSnapshots: [impactSnap(71, 'Nồi chiên Thị trường 71', 0, 9000, 60), impactSnap(72, 'Nồi chiên Thị trường 72', 0, 9000, 60)], now: impactNow });
+  const l3 = r.rows.find((x) => x.issueKey === 'L3:WEAK_HEAT');
+  assert.strictEqual(l3.peer, null, 'không có nền cấp 3');
+  assert.strictEqual(l3.aboveGroup, false);
+  const l2 = r.rows.find((x) => x.issueKey === 'L2:ProductQuality|TechnicalDefect');
+  assert.strictEqual(l2.peer.share, 0.1, 'cấp 2 vẫn so: 12/120 cùng kỳ');
+  assert.strictEqual(l2.aboveGroup, false, '15% so với 10% trên 60 đánh giá chưa đủ chắc');
+});
+
+test('Tác động: nền chỉ một sản phẩm, hoặc khác thời kỳ, thì không so', () => {
+  const { computeImpact } = require('../services/business_impact');
+  const own = [];
+  for (let i = 0; i < 50; i++) own.push(impactReview(80, 'Nồi chiên Một', i, i < 10 ? 'tech' : null));
+  const one = [];
+  for (let i = 0; i < 200; i++) one.push(impactReview(81, 'Nồi chiên Duy nhất', i, null));
+  let r = computeImpact({ items: own, snapshots: [impactSnap(80, 'Nồi chiên Một', 0, 100, 50)], peerItems: one, peerSnapshots: [impactSnap(81, 'Nồi chiên Duy nhất', 0, 100, 200)], now: impactNow });
+  assert.strictEqual(r.rows.find((x) => x.issueKey.startsWith('L2:')).peer, null, 'một sản phẩm nền là chưa đủ');
+  // Hai sản phẩm nền nhưng toàn đánh giá từ 3 năm trước: không cùng kỳ nên không so
+  const old = [];
+  for (const pid of [82, 83]) for (let i = 0; i < 100; i++) old.push({ ...impactReview(pid, `Nồi chiên Cũ ${pid}`, i, null), timestamp: new Date(impactNow.getTime() - (1100 + i) * 86400000) });
+  r = computeImpact({ items: own, snapshots: [impactSnap(80, 'Nồi chiên Một', 0, 100, 50)], peerItems: old, peerSnapshots: [impactSnap(82, 'Nồi chiên Cũ 82', 0, 100, 100), impactSnap(83, 'Nồi chiên Cũ 83', 0, 100, 100)], now: impactNow });
+  assert.strictEqual(r.rows.find((x) => x.issueKey.startsWith('L2:')).peer, null, 'khác thời kỳ');
+});
+
+test('Tác động: số bán từ file đơn khớp theo mã máy; không có số bán thì không quy ra tiền', () => {
+  const { computeImpact, salesFromOrders } = require('../services/business_impact');
+  const txns = [];
+  for (let d = 0; d < 30; d++) txns.push({ orderId: `o${d}`, orderedAt: new Date(impactNow.getTime() - d * 86400000), amount: 900000, lines: [{ productName: 'Lò vi sóng BlueStone MOB-7815', modelCode: 'MOB7815', quantity: 2, unitPrice: 900000 }] });
+  const s = salesFromOrders(txns).get('MOB7815');
+  assert.strictEqual(s.units, 60);
+  assert.strictEqual(Math.round(s.unitsPer30), 60);
+  assert.strictEqual(s.price, 900000);
+  const items = [];
+  for (let i = 0; i < 50; i++) items.push({ ...impactReview(null, 'Lò Vi Sóng Bluestone MOB-7815 (20 Lít)', i, i < 10 ? 'heat' : null), platformFacts: {} });
+  const r = computeImpact({ items, transactions: txns, now: impactNow });
+  assert.deepStrictEqual(r.sources, ['orders']);
+  const row = r.rows.find((x) => x.issueKey === 'L3:WEAK_HEAT');
+  assert.strictEqual(row.buyersPer30.est, 12, '20% x 60 chiếc');
+  assert.strictEqual(row.valuePer30.est, 10800000);
+  const none = computeImpact({ items, now: impactNow });
+  assert.strictEqual(none.available, false);
+  assert.strictEqual(none.rows.length, 0);
+});
+
+test('Giá trị: kế hoạch gắn sản phẩm có số bán quy ra người mua tránh được lỗi, không nhân số đánh giá', () => {
+  const vs = require('../services/value_summary');
+  const at = new Date('2026-10-01T00:00:00Z');
+  const mk = (i, neg, d) => ({ _id: `v${i}`, productName: 'Nồi chiên X', sentiment: neg ? 'Negative' : 'Positive', category: neg ? 'ProductQuality' : 'Other', subCategory: neg ? 'TechnicalDefect' : null, timestamp: new Date(d), trust: { band: 'ACCEPTED', weight: 1 } });
+  const items = [];
+  for (let i = 0; i < 60; i++) items.push(mk(i, i < 18, at.getTime() - (1 + (i % 25)) * 86400000));
+  for (let i = 0; i < 60; i++) items.push(mk(100 + i, i < 6, at.getTime() + (1 + (i % 25)) * 86400000));
+  const decisions = [{ alertId: 'ProductQuality|TechnicalDefect|Nồi chiên X|*|2026-10-01', decision: 'ACCEPTED', at }];
+  const out = vs.computeValue({ decisions, items, productSales: [{ name: 'Nồi chiên X', unitsPer30: 100, price: 500000 }], now: new Date('2026-11-05T00:00:00Z'), windowDays: 60, cadenceDays: 28 });
+  assert.strictEqual(out.saved.measured, 1);
+  assert.strictEqual(out.saved.salesBased, 1);
+  assert.strictEqual(out.saved.buyersSparedPer30, 20, '(30% - 10%) x 100 chiếc mỗi 30 ngày');
+  assert.strictEqual(out.saved.valueSparedPer30, 10000000);
+  assert.strictEqual(out.saved.complaintsAvoided, 12, 'cách cũ nhân số đánh giá: 20% x 60 đánh giá sau');
+  const noSales = vs.computeValue({ decisions, items, now: new Date('2026-11-05T00:00:00Z'), windowDays: 60, cadenceDays: 28 });
+  assert.strictEqual(noSales.saved.buyersSparedPer30, null);
+});
+
+test('Trợ lý: hỏi doanh thu mất đi vào tác động kinh doanh, câu có chữ "đánh giá" không bị kéo sang bảng giá', () => {
+  const chatEngine = require('../services/chat_engine');
+  assert.strictEqual(chatEngine.routeIntent('Doanh thu đang mất bao nhiêu?').intent.id, 'impact');
+  assert.strictEqual(chatEngine.routeIntent('Lỗi nào tốn tiền nhất?').intent.id, 'impact');
+  assert.notStrictEqual(chatEngine.routeIntent('Khách đánh giá sản phẩm nào tệ nhất?').intent.id, 'business');
+  assert.strictEqual(chatEngine.routeIntent('Bảng giá các gói Customer Radar thế nào?').intent.id, 'business');
+  const tools = require('../services/chat_tools');
+  const run = (tools.TOOLS || tools).business_impact.run;
+  const empty = run({ impact: { available: false }, value: null });
+  assert.ok(empty.facts.some((f) => /KHÔNG được tự đặt giá/.test(f)));
+});
+
+test('Điểm đau: danh mục gom nhiều loại hàng (từ khóa thương hiệu) được chia theo loại hàng', () => {
+  const { buildGrouper } = require('../services/product_group');
+  const items = [
+    { productName: 'Lò Vi Sóng Điện Tử Hãng A MOB-1 (20 Lít)', productCategory: 'hanga' },
+    { productName: 'Nồi Chiên Không Dầu Hãng A AFB-2', productCategory: 'hanga' },
+    { productName: 'Nồi cơm điện Hãng B 1.8L', productCategory: 'nồi cơm điện' },
+    { productName: 'Nồi cơm điện Hãng C 1L', productCategory: 'nồi cơm điện' }
+  ];
+  const g = buildGrouper(items);
+  assert.strictEqual(g(items[0]).label, 'Lò vi sóng');
+  assert.strictEqual(g(items[0]).source, 'type');
+  assert.strictEqual(g(items[1]).label, 'Nồi chiên không dầu');
+  assert.strictEqual(g(items[2]).key, 'field:nồi cơm điện', 'danh mục một loại hàng giữ nguyên');
+});
+
+test('Live: tên phiên không còn hiện như một sản phẩm', () => {
+  const { normalizeLabels } = require('../services/context_compute');
+  assert.strictEqual(normalizeLabels({ collectedVia: 'livestream', productName: '@bluestonevn 18:19 25-11' }).productName, 'Sản phẩm chưa xác định');
+  assert.strictEqual(normalizeLabels({ collectedVia: 'livestream', productName: 'Live TikTok 4/12/2026' }).productName, 'Sản phẩm chưa xác định');
+  assert.strictEqual(normalizeLabels({ collectedVia: 'livestream', productName: 'Nồi chiên AFB-5880' }).productName, 'Nồi chiên AFB-5880');
+  assert.strictEqual(normalizeLabels({ collectedVia: 'bulk', productName: '@bluestonevn 18:19 25-11' }).productName, '@bluestonevn 18:19 25-11');
+});
+
+testAsync('Thu thập: ảnh chụp sản phẩm (giá, đã bán) lưu cả khi không có đánh giá mới', async () => {
+  const realCollector = require('../services/real_collector');
+  const snaps = [];
+  const known = new Set();
+  const mockDb = {
+    databaseName: 'customer_radar_ui_test_snap',
+    collection(name) {
+      if (name === 'feedbacks') {
+        return {
+          async createIndex() { return 'ok'; },
+          find(q) { const keys = (q?.dedupKey?.$in || []).filter((k) => known.has(k)); return { async toArray() { return keys.map((dedupKey) => ({ dedupKey })); } }; },
+          async bulkWrite(ops) { for (const op of ops) known.add(op.updateOne.filter.dedupKey); return { upsertedCount: ops.length }; }
+        };
+      }
+      return { async createIndex() { return 'ok'; }, async insertOne(d) { snaps.push(d); return { insertedId: 'p' }; } };
+    }
+  };
+  const product = { productId: 9, name: 'Máy xay Z', url: 'https://tiki.vn/z-p9.html', price: 400000, quantitySold: 120, reviewCount: 30 };
+  const reviews = [{ source: 'Tiki', rawText: 'Xay mịn', author: 'K', rating: 5, timestamp: new Date('2026-11-20T00:00:00Z'), productName: 'Máy xay Z', platformFacts: { platform: 'Tiki', reviewId: 1 } }];
+  const deps = { searchFn: async () => [product], fetchFn: async () => reviews, labelFn: async (rs) => rs.map(() => ({ sentiment: 'Positive', category: 'Other', labelledBy: 'rules' })) };
+  const opts = { queries: ['máy xay'], productsPerQuery: 1, pages: 1, pauseMs: 0 };
+  await realCollector.collectReal(mockDb, opts, deps);
+  await realCollector.collectReal(mockDb, opts, deps);
+  assert.strictEqual(snaps.length, 2, 'lần hai không có đánh giá mới vẫn lưu ảnh chụp');
+  assert.strictEqual(snaps[1].quantitySold, 120);
 });
 
 (async () => {

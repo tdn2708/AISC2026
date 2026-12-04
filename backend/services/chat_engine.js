@@ -112,9 +112,20 @@ const INTENTS = [
     focus: 'Báo cáo kết quả đo được, kèm giới hạn của phép đo'
   },
   {
+    // Tiền của SHOP: lỗi đang tốn bao nhiêu, tính từ số bán thật (business_impact).
+    // Đứng trước 'business' (bảng giá Customer Radar): chủ shop hỏi "doanh thu mất bao nhiêu"
+    // từng nhận về bảng giá các gói.
+    id: 'impact',
+    keywords: ['doanh thu', 'mất bao nhiêu', 'thiệt hại', 'tốn bao nhiêu', 'mất tiền', 'tiền hàng', 'ảnh hưởng doanh',
+      'tác động', 'bao nhiêu khách gặp', 'đổi trả', 'tốn tiền', 'số bán', 'bán được', 'lỗi nào tốn'],
+    tools: ['business_impact'],
+    focus: 'Quy lỗi ra số người mua và tiền hàng từ số bán thật, nêu khoảng tin cậy; nói rõ đây là giá trị hàng bán cho người gặp lỗi, không phải doanh thu đã mất'
+  },
+  {
     id: 'business',
-    keywords: ['giá', 'doanh thu', 'chi phí', 'lợi nhuận', 'gói', 'kinh doanh', 'ltv', 'cac',
-      'bao nhiêu tiền', 'bảng giá'],
+    // Không dùng 'giá' trơn: chữ này nằm trong "đánh giá", câu nào nhắc đánh giá cũng bị kéo sang bảng giá
+    keywords: ['bảng giá', 'giá gói', 'gói dịch vụ', 'chi phí', 'lợi nhuận', 'gói', 'mô hình kinh doanh', 'ltv', 'cac',
+      'customer radar giá'],
     tools: ['business_model'],
     focus: 'Trình bày mô hình kinh doanh, nói rõ đâu là giả định'
   },

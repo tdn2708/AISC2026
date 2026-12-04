@@ -20,10 +20,16 @@ const { findPainPoints } = require('./pain_points');
 const { modelCodeOf } = require('./product_group');
 
 /** Chuẩn hóa nhãn danh mục/nguyên nhân về taxonomy hiện hành */
+// Tên phiên live do hệ thống tự đặt ("@kênh 18:19 25-11", "Live TikTok 4/12/2026"): dữ liệu trước
+// 04/12 lấy tên phiên làm tên sản phẩm của bình luận live, nên phiên hiện như một sản phẩm
+const LIVE_TITLE_RE = /^(@\S+\s+\d{1,2}:\d{2}\s+\d{1,2}[-/]\d{1,2}|Live\s+\S+\s+\d{1,2}\/\d{1,2}\/\d{4})$/;
+const UNKNOWN_PRODUCT = 'Sản phẩm chưa xác định';
+
 function normalizeLabels(fb) {
-  const productName = typeof fb.productName === 'string' && fb.productName.includes('&')
+  let productName = typeof fb.productName === 'string' && fb.productName.includes('&')
     ? decodeEntities(fb.productName)
     : fb.productName;
+  if (fb.collectedVia === 'livestream' && LIVE_TITLE_RE.test(String(productName || '').trim())) productName = UNKNOWN_PRODUCT;
   const category = taxonomy.normalizeCategory(fb.category);
   const cause = taxonomy.normalizeCause(category, fb.subCategory);
   const rootCauses = taxonomy.normalizeRootCauses(fb.rootCauses, { nonComplaint: category === 'Other' });

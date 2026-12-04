@@ -372,6 +372,42 @@ const TOOLS = {
     }
   },
 
+  /** Lỗi tốn shop bao nhiêu: từ số bán thật (ctx.impact, ctx.value nạp sẵn trong /chat) */
+  business_impact: {
+    description: 'Số người mua gặp lỗi và tiền hàng dính lỗi, tính từ số bán thật trên sàn hoặc đơn nạp file',
+    run(ctx) {
+      const im = ctx.impact;
+      const v = ctx.value;
+      const money = (n) => `${num(Math.round(n))}đ`;
+      const facts = [];
+      if (!im || !im.available) {
+        facts.push('Chưa quy được ra tiền: kho chưa có số bán thật khớp với đánh giá (cần ảnh chụp sản phẩm có số "đã bán" khi tự thu thập Tiki, hoặc file đơn hàng nạp ở Nguồn dữ liệu). KHÔNG được tự đặt giá hay số đơn.');
+      } else {
+        const withSold = (im.products || []).filter((p) => p.quantitySold != null).length;
+        facts.push(`Đo được ${num(im.productsMeasured)} sản phẩm có đủ 20 đánh giá và khớp được trang bán (${num(withSold)} sản phẩm có số "đã bán"); ${num(im.productsWithVelocity)} sản phẩm đo được tốc độ bán qua ảnh chụp cách nhau từ 7 ngày${im.benchmarkProducts ? `; so với ${num(im.benchmarkProducts)} sản phẩm cùng loại trên thị trường` : ''}.`);
+        if (im.complaintShare) facts.push(`Tỉ lệ đánh giá nêu vấn đề trên các sản phẩm đó: ${pct(im.complaintShare.p)} (${num(im.complaintShare.k)}/${num(im.complaintShare.n)}, khoảng tin cậy ${pct(im.complaintShare.low)} đến ${pct(im.complaintShare.high)}).`);
+        if (im.monthly) {
+          const m = im.monthly;
+          facts.push(`30 ngày gần đây các sản phẩm đó bán khoảng ${num(m.unitsSold)} chiếc (${money(m.salesValue)}). Ước tính ${num(m.buyersWithIssue.est)} người mua gặp vấn đề (khoảng tin cậy 95%: ${num(m.buyersWithIssue.low)} đến ${num(m.buyersWithIssue.high)}), tiền hàng dính lỗi ${money(m.valueWithIssue.est)} (${money(m.valueWithIssue.low)} đến ${money(m.valueWithIssue.high)}).`);
+        } else {
+          facts.push('Chưa đo được tốc độ bán (cần ít nhất hai ảnh chụp sản phẩm cách nhau 7 ngày, hoặc file đơn hàng), nên chưa có số theo tháng; dưới đây là tỉ lệ và số trọn đời nếu sàn có số đã bán.');
+        }
+        for (const r of (im.rows || []).slice(0, 5)) {
+          const parts = [`${r.product}: "${r.issue}" ở ${pct(r.share.p)} đánh giá (${num(r.hits)}/${num(r.reviews)}, khoảng tin cậy ${pct(r.share.low)} đến ${pct(r.share.high)})`];
+          if (r.peer) parts.push(`nhóm ${r.group} ${pct(r.peer.share)}${r.aboveGroup ? ', cao hơn nhóm có kiểm định' : ''}`);
+          if (r.buyersPer30) parts.push(`khoảng ${num(r.buyersPer30.est)} người mua mỗi 30 ngày${r.valuePer30 ? `, ${money(r.valuePer30.est)} tiền hàng` : ''}`);
+          else if (r.buyersLifetime) parts.push(`từ trước tới nay khoảng ${num(r.buyersLifetime.est)} người mua${r.valueLifetime ? `, ${money(r.valueLifetime.est)} tiền hàng` : ''}`);
+          if (r.excessBuyersPer30) parts.push(`về bằng mức nhóm thì bớt khoảng ${num(Math.round(r.excessBuyersPer30))} người mỗi 30 ngày`);
+          facts.push(parts.join('; '));
+        }
+        facts.push(`Giả định: ${(im.method?.assumptions || []).join(' ')}`);
+      }
+      if (v?.atRisk?.amount) facts.push(`Đơn hàng của khách đang khiếu nại (đứng sau ${num(v.atRisk.alerts)} cảnh báo chưa xử lý): ${money(v.atRisk.amount)}${v.atRisk.lowerBound ? ', con số cận dưới' : ''}.`);
+      if (v?.saved?.buyersSparedPer30) facts.push(`Kế hoạch đã làm giảm lỗi: khoảng ${num(v.saved.buyersSparedPer30)} người mua mỗi 30 ngày tránh được lỗi${v.saved.valueSparedPer30 ? ` (${money(v.saved.valueSparedPer30)} tiền hàng)` : ''}.`);
+      return { title: 'Tác động kinh doanh', facts };
+    }
+  },
+
   /** Mô hình kinh doanh */
   business_model: {
     description: 'Bảng giá, kinh tế đơn vị, chi phí kiến trúc',

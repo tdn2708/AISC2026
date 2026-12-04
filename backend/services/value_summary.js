@@ -57,7 +57,19 @@ function avgOrderValueByModel(transactions = []) {
   return out;
 }
 
-function computeValue({ recs = [], decisions = [], items = [], transactions = [], liveSessions = [], now = new Date(), windowDays = 30, cadenceDays = 7 } = {}) {
+function computeValue({ recs = [], decisions = [], items = [], transactions = [], liveSessions = [], productSales = [], now = new Date(), windowDays = 30, cadenceDays = 7 } = {}) {
+  // Số bán thật theo sản phẩm (business_impact.products): khớp theo tên hoặc mã máy
+  const salesByName = new Map();
+  const salesByModel = new Map();
+  for (const p of productSales || []) {
+    if (p.unitsPer30 == null) continue;
+    if (p.name) salesByName.set(String(p.name).trim().toLowerCase(), p);
+    if (p.modelCode && !salesByModel.has(p.modelCode)) salesByModel.set(p.modelCode, p);
+  }
+  const saleFor = (name) => {
+    if (!name || name === '*') return null;
+    return salesByName.get(String(name).trim().toLowerCase()) || salesByModel.get(modelCodeOf(name)) || null;
+  };
   const nowMs = new Date(now).getTime();
   const since = nowMs - windowDays * DAY;
   const aov = avgOrderValue(transactions);
@@ -149,6 +161,11 @@ function computeValue({ recs = [], decisions = [], items = [], transactions = []
   let improved = 0;
   let pending = 0;
   let controlled = 0;
+  // Có số bán thật của sản phẩm trong kế hoạch: mức giảm tỉ lệ gặp lỗi x tốc độ bán = số NGƯỜI MUA
+  // tránh được lỗi mỗi 30 ngày (đánh giá chỉ là một phần người mua, nhân với số đánh giá thì lệch)
+  let buyersSparedPer30 = 0;
+  let valueSparedPer30 = 0;
+  let salesBased = 0;
   for (const d of decisions) {
     if (d.decision !== 'ACCEPTED' || !d.at || new Date(d.at).getTime() < since) continue;
     const eff = insights.decisionEffect(items, d, now, cadenceDays);
@@ -162,6 +179,13 @@ function computeValue({ recs = [], decisions = [], items = [], transactions = []
       improved += 1;
       const avoidedHere = drop * eff.after.n;
       avoided += avoidedHere;
+      const [, , scopeName] = String(d.alertId || '').split('|');
+      const sale = saleFor(scopeName);
+      if (sale) {
+        salesBased += 1;
+        buyersSparedPer30 += drop * sale.unitsPer30;
+        if (sale.price) valueSparedPer30 += drop * sale.unitsPer30 * sale.price;
+      }
       if (aov) {
         const [, , prodScope] = String(d.alertId || '').split('|');
         const scopeMc = prodScope && prodScope !== '*' ? modelCodeOf(prodScope) : null;
@@ -175,6 +199,7 @@ function computeValue({ recs = [], decisions = [], items = [], transactions = []
   // 3. Livestream trong kỳ
   let sessions = 0;
   let liveRevenue = 0;
+  let liveOrders = 0;
   let lostFlagged = 0;
   let actionsDone = 0;
   for (const s of liveSessions) {
@@ -182,6 +207,7 @@ function computeValue({ recs = [], decisions = [], items = [], transactions = []
     if (!ref || ref < since) continue;
     sessions += 1;
     liveRevenue += Number(s.summary?.revenue) || 0;
+    liveOrders += Number(s.summary?.byIntent?.order ?? s.summary?.orders) || 0;
     lostFlagged += Number(s.summary?.lostRevenue) || 0;
     actionsDone += (s.actions || []).filter((a) => a.status === 'done').length;
   }
@@ -196,14 +222,19 @@ function computeValue({ recs = [], decisions = [], items = [], transactions = []
       measured,
       improved,
       pending,
-      controlled
+      controlled,
+      // Theo số bán thật (chỉ kế hoạch gắn một sản phẩm có tốc độ bán đo được)
+      salesBased,
+      buyersSparedPer30: salesBased ? Math.round(buyersSparedPer30) : null,
+      valueSparedPer30: salesBased ? Math.round(valueSparedPer30) : null
     },
-    live: { sessions, revenue: Math.round(liveRevenue), lostFlagged: Math.round(lostFlagged), actionsDone }
+    // orders: lượt chốt trên bình luận; revenue 0 mà có lượt chốt nghĩa là phiên chưa có giá trong danh mục
+    live: { sessions, orders: liveOrders, revenue: Math.round(liveRevenue), lostFlagged: Math.round(lostFlagged), actionsDone }
   };
 }
 
 /** Đọc đủ dữ liệu của một kho rồi tính (dùng chung cho GET /api/value và bản tin Zalo sáng) */
-async function valueForContext(db, ctx, { windowDays = 30, now = new Date() } = {}) {
+async function valueForContext(db, ctx, { windowDays = 30, now = new Date(), productSales = [] } = {}) {
   const { detectAlertsCached, buildRecommendationsCached } = require('./work_items');
   const { findDecision } = require('./decision_match');
   const { cadenceOf } = require('./analysis_context');
@@ -216,7 +247,54 @@ async function valueForContext(db, ctx, { windowDays = 30, now = new Date() } = 
   const liveSessions = await db.collection('live_sessions')
     .find({ $or: [{ endedAt: { $gte: since } }, { startedAt: { $gte: since } }] }, { projection: { summary: 1, actions: 1, startedAt: 1, endedAt: 1, createdAt: 1 } })
     .limit(200).toArray();
-  return computeValue({ recs, decisions, items: ctx.items, transactions: ctx.transactions, liveSessions, now, windowDays, cadenceDays: cadenceOf(ctx).windowDays });
+  return computeValue({ recs, decisions, items: ctx.items, transactions: ctx.transactions, liveSessions, productSales, now, windowDays, cadenceDays: cadenceOf(ctx).windowDays });
 }
 
-module.exports = { computeValue, avgOrderValue, avgOrderValueByModel, valueForContext };
+/** Ảnh chụp sản phẩm cần cho tác động kinh doanh: mọi lần chụp 60 ngày gần nhất + lần chụp mới nhất của từng sản phẩm */
+async function loadSnapshots(db, now = new Date()) {
+  const since = new Date(new Date(now).getTime() - 60 * DAY);
+  const proj = { _id: 0, productId: 1, name: 1, price: 1, quantitySold: 1, reviewCount: 1, ratingAverage: 1, query: 1, snapshotAt: 1 };
+  const [recent, latest] = await Promise.all([
+    db.collection('products').find({ snapshotAt: { $gte: since } }, { projection: proj }).toArray(),
+    db.collection('products').aggregate([
+      { $match: { snapshotAt: { $lt: since } } },
+      { $sort: { snapshotAt: -1 } },
+      { $group: { _id: '$productId', doc: { $first: '$$ROOT' } } },
+      { $replaceRoot: { newRoot: '$doc' } },
+      { $project: proj }
+    ]).toArray()
+  ]);
+  return [...latest, ...recent];
+}
+
+const impactMemo = new Map();
+const IMPACT_TTL_MS = 10 * 60 * 1000;
+/**
+ * Tác động kinh doanh của một kho thật (services/business_impact.js). Kho riêng của shop được
+ * so với sản phẩm cùng loại trong kho thật dùng chung (mức chung thị trường).
+ * @param {{ peerDb?: import('mongodb').Db, peerCtx?: object }} opts
+ */
+async function impactForContext(db, ctx, { peerDb = null, peerCtx = null, now = new Date() } = {}) {
+  const { computeImpact } = require('./business_impact');
+  const snapCount = await db.collection('products').estimatedDocumentCount();
+  const key = `${ctx.computedAt}|${ctx.patchedAt || 0}|${snapCount}|${peerCtx?.computedAt || ''}`;
+  const hit = impactMemo.get(db.databaseName);
+  if (hit && hit.key === key && Date.now() - hit.at < IMPACT_TTL_MS) return hit.body;
+  const [snapshots, peerSnapshots] = await Promise.all([
+    loadSnapshots(db, now),
+    peerDb && peerCtx ? loadSnapshots(peerDb, now) : Promise.resolve([])
+  ]);
+  const body = computeImpact({
+    items: ctx.items,
+    snapshots,
+    transactions: ctx.transactions,
+    peerItems: peerDb && peerCtx ? peerCtx.items : [],
+    peerSnapshots,
+    now
+  });
+  if (impactMemo.size > 20) impactMemo.clear();
+  impactMemo.set(db.databaseName, { key, at: Date.now(), body });
+  return body;
+}
+
+module.exports = { computeValue, avgOrderValue, avgOrderValueByModel, valueForContext, impactForContext, loadSnapshots };

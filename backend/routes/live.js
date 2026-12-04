@@ -520,7 +520,9 @@ router.post('/sessions/:id/push-feedback', wrap(async (req, res) => {
     rating: null,
     platformFacts: { platform: `live-${s.platform}`, reviewId: String(d._id), rawCustomerId: d.author?.hash || null, verifiedPurchase: false }
   }));
-  const fb = buildFeedbackDocs(raw, labels, { collectedVia: 'livestream', fallbackProduct: s.title, sourceUrl: null });
+  // Không lấy tên phiên làm tên sản phẩm: tên phiên ("@kênh 18:19 25-11") từng hiện như một sản phẩm
+  // trong danh sách sản phẩm, trang so sánh và điểm đau. Bình luận không gắn sản phẩm thì để trống.
+  const fb = buildFeedbackDocs(raw, labels, { collectedVia: 'livestream', fallbackProduct: null, sourceUrl: null });
   fb.forEach((f, i) => {
     f.liveSessionId = s._id;
     f.liveCommentId = docs[i]._id;
