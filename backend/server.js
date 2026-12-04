@@ -223,6 +223,13 @@ async function startServer() {
 
     app.listen(PORT, () => {
       console.log(`Máy chủ đang chạy tại cổng ${PORT}`);
+      // Không có --max-old-space-size thì V8 lấy trần theo RAM máy vật lý (~2 GB), để rác dồn quá 512 MB của Render
+      const heapLimitMb = Math.round(require('v8').getHeapStatistics().heap_size_limit / 1048576);
+      if (heapLimitMb > 1024 || !process.env.MALLOC_ARENA_MAX) {
+        console.warn(`[BỘ NHỚ] Trần heap ${heapLimitMb} MB, MALLOC_ARENA_MAX=${process.env.MALLOC_ARENA_MAX || 'chưa đặt'}: trên Render phải khởi động bằng "npm start" để không vượt 512 MB`);
+      } else {
+        console.log(`[BỘ NHỚ] Trần heap luồng chính ${heapLimitMb} MB, MALLOC_ARENA_MAX=${process.env.MALLOC_ARENA_MAX}`);
+      }
 
       // Nạp sẵn dữ liệu + Trust Layer ngay khi khởi động. Không có bước này,
       // người mở trang ĐẦU TIÊN sau mỗi lần triển khai hay Render đánh thức máy

@@ -12,6 +12,7 @@
  */
 
 const path = require('path');
+const v8 = require('v8');
 const { DEFAULT_HALF_LIFE_DAYS, healthAt } = require('./trust_layer');
 const { computeContext, resolveLastSync, normalizeLabels, applyHumanLabels, applyReviewLabel } = require('./context_compute');
 const visobert = require('./visobert_client');
@@ -137,6 +138,40 @@ function stateFor(db) {
 let worker = null;
 let seq = 0;
 const pending = new Map();
+
+// BỘ NHỚ (Render miễn phí giới hạn 512 MB cho cả tiến trình). Đo 04/12 trên Linux với kho demo
+// 14,2 nghìn phản hồi: dữ liệu thật sự giữ chỉ khoảng 120 MB ở luồng chính và dưới 128 MB trong
+// lúc tính, nhưng V8 đặt trần heap theo RAM của máy vật lý (khoảng 2 GB) nên để rác dồn lại, và
+// glibc giữ vùng nhớ đã trả của từng luồng: đỉnh 634 MB lúc khởi động, 662 MB khi tính lại,
+// Render khởi động lại máy chủ. Có đủ các biện pháp dưới (và `npm start`) thì đỉnh 407 MB.
+//  - Trần heap luồng chính và hai biến glibc (MALLOC_ARENA_MAX, MALLOC_TRIM_THRESHOLD_) chỉ có tác
+//    dụng nếu đặt lúc khởi động: `npm start`. Có cờ --max-old-space-size thì luồng tính THỪA HƯỞNG
+//    trần đó (268 MB) và bỏ qua resourceLimits bên dưới; đo 04/12 lúc tính xong luồng tính giữ 118 MB.
+//  - Thiếu cờ (chạy `node server.js`): luồng tính dùng trần riêng ở đây; hết heap thì tính lại bằng
+//    luồng trần lớn hơn (64 -> 96 -> 144 MB đã thử), không tính tại luồng chính.
+//  - Luồng chính dọn rác chủ động quanh lúc thay ngữ cảnh (chạy được cả khi thiếu cờ).
+// CONTEXT_WORKER_HEAP_MB=0 bỏ trần luồng tính.
+const WORKER_HEAP_MB = process.env.CONTEXT_WORKER_HEAP_MB === '0' ? 0 : (Number(process.env.CONTEXT_WORKER_HEAP_MB) || 144);
+const WORKER_YOUNG_MB = Number(process.env.CONTEXT_WORKER_YOUNG_MB) || 8;
+const WORKER_HEAP_MAX_MB = 512;
+let workerHeapMb = WORKER_HEAP_MB;
+const isWorkerOom = (e) => Boolean(e) && (e.code === 'ERR_WORKER_OUT_OF_MEMORY' || /out of memory/i.test(e.message || ''));
+
+// Dọn rác chủ động: bật cờ expose-gc lúc chạy rồi lấy hàm gc từ một vm context mới
+// (cờ dòng lệnh --expose-gc không bắt buộc). Không lấy được thì bỏ qua.
+let forceGc = null;
+try {
+  v8.setFlagsFromString('--expose-gc');
+  forceGc = require('vm').runInNewContext('gc');
+} catch {
+  forceGc = null;
+}
+/** Dọn rác luồng chính khi heap đang dùng vượt ngưỡng (một lần dọn đầy đủ: vài trăm ms) */
+function collectGarbage(minHeapMb = 0) {
+  if (!forceGc) return;
+  if (minHeapMb && process.memoryUsage().heapUsed / 1048576 < minHeapMb) return;
+  try { forceGc(); } catch { /* bỏ qua */ }
+}
 // Luồng tính xong thì nghỉ sau WORKER_IDLE_MS: V8 không trả vùng nhớ đã dùng
 // lúc tính về cho hệ điều hành, nên luồng sống mãi giữ thêm vài trăm MB (đo
 // 18/11: dữ liệu JS luồng chính 94 MB, cả tiến trình 473 MB). Đóng hẳn thì
@@ -161,9 +196,12 @@ function getWorker() {
   const { Worker } = require('worker_threads');
   // Trần heap cho luồng tính: V8 trên máy nhiều RAM để heap phình rất lớn rồi mới
   // dọn, cộng với luồng chính là vượt 512 MB của Render. Có trần thì dọn sớm hơn.
-  const maxOld = Number(process.env.CONTEXT_WORKER_HEAP_MB) || 0;
-  worker = new Worker(path.join(__dirname, 'context_worker.js'), maxOld ? { resourceLimits: { maxOldGenerationSizeMb: maxOld } } : undefined);
+  worker = new Worker(
+    path.join(__dirname, 'context_worker.js'),
+    workerHeapMb ? { resourceLimits: { maxOldGenerationSizeMb: workerHeapMb, maxYoungGenerationSizeMb: WORKER_YOUNG_MB } } : undefined
+  );
   worker.unref(); // không giữ tiến trình sống (script chạy một lần vẫn thoát được)
+  console.log(`[CONTEXT] Mở luồng tính, trần heap ${workerHeapMb ? `${workerHeapMb} MB` : 'không đặt'}`);
   const fail = (err) => {
     for (const { reject } of pending.values()) reject(err);
     pending.clear();
@@ -187,23 +225,37 @@ function getWorker() {
 }
 
 /** Chạy phần tính trong worker; worker hỏng thì tính ngay tại luồng chính như trước */
+function computeInWorker(input, reload) {
+  return new Promise((resolve, reject) => {
+    const id = ++seq;
+    pending.set(id, { resolve, reject });
+    try {
+      if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+      getWorker().postMessage({ id, input });
+      // postMessage đã chép dữ liệu sang luồng tính: nhả bản ở luồng chính (đọc lại nếu phải tính dự phòng)
+      if (reload) input.rawFeedbacks = null;
+    } catch (e) {
+      pending.delete(id);
+      reject(e);
+    }
+  });
+}
+
 async function compute(input, { reload } = {}) {
   if (process.env.CONTEXT_WORKER === '0') return computeContext(input);
   try {
-    const msg = await new Promise((resolve, reject) => {
-      const id = ++seq;
-      pending.set(id, { resolve, reject });
+    for (;;) {
       try {
-        if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
-        getWorker().postMessage({ id, input });
-        // postMessage đã chép dữ liệu sang luồng tính: nhả bản ở luồng chính (đọc lại nếu phải tính dự phòng)
-        if (reload) input.rawFeedbacks = null;
+        return (await computeInWorker(input, reload)).value;
       } catch (e) {
-        pending.delete(id);
-        reject(e);
+        // Luồng tính hết heap (dữ liệu lớn lên): tính lại bằng luồng có trần lớn hơn, KHÔNG tính
+        // tại luồng chính (luồng chính đang giữ các ngữ cảnh khác, thêm một lần tính là vượt RAM)
+        if (!isWorkerOom(e) || !workerHeapMb || workerHeapMb >= WORKER_HEAP_MAX_MB) throw e;
+        workerHeapMb = Math.min(WORKER_HEAP_MAX_MB, Math.round(workerHeapMb * 1.5));
+        console.warn(`[CONTEXT] Luồng tính hết heap, tính lại với trần ${workerHeapMb} MB`);
+        if (!input.rawFeedbacks && reload) input.rawFeedbacks = await reload();
       }
-    });
-    return msg.value;
+    }
   } catch (e) {
     console.warn('[CONTEXT] Luồng tính riêng lỗi, tính tại luồng chính:', e.message);
     if (!input.rawFeedbacks && reload) input.rawFeedbacks = await reload();
@@ -401,6 +453,8 @@ async function doFetch(db, gen, onlyIfChanged) {
     cache.value = null;
     cache.key = null;
     st.stale = null;
+    // Thả bản cũ ra khỏi heap TRƯỚC khi luồng tính bắt đầu phình, không đợi V8 tự dọn
+    collectGarbage();
   }
 
   // batchSize lớn: mặc định driver kéo 101 tài liệu mỗi lượt, mỗi lượt là
@@ -504,6 +558,8 @@ async function doFetch(db, gen, onlyIfChanged) {
     // để phục vụ trong lúc bản mới hơn đang tính
     st.stale = { ...value, refreshing: true };
   }
+  // Rác của lần đọc và lần chép kết quả từ luồng tính (vài chục MB) dọn ngay
+  collectGarbage(96);
   return value;
 }
 

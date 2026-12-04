@@ -4,7 +4,7 @@
   "description": "Customer Radar API — phân tích phản hồi khách hàng đa kênh có tầng kiểm soát tin cậy dữ liệu",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072 node --max-old-space-size=256 --max-semi-space-size=4 server.js",
     "dev": "node --watch server.js",
     "seed": "node seed_realistic_data.js",
     "test": "node test/run_tests.js",

@@ -36,6 +36,13 @@ function snapshot({ reset = false } = {}) {
   return {
     rssMb: Math.round(m.rss / 1048576),
     heapMb: Math.round(m.heapUsed / 1048576),
+    // Heap V8 đã xin của hệ điều hành (gồm chỗ trống chưa trả) và bộ nhớ ngoài heap (Buffer)
+    heapTotalMb: Math.round(m.heapTotal / 1048576),
+    externalMb: Math.round((m.external + m.arrayBuffers) / 1048576),
+    // Trần heap luồng chính: khoảng 2 GB nghĩa là máy chủ chạy THIẾU cờ --max-old-space-size
+    heapLimitMb: Math.round(require('v8').getHeapStatistics().heap_size_limit / 1048576),
+    // Khởi động bằng `npm start` thì có biến này (glibc trả bộ nhớ rảnh cho hệ điều hành)
+    mallocArenaMax: process.env.MALLOC_ARENA_MAX || null,
     loop: loopDelay({ reset }),
     cpuMs: Math.round((process.cpuUsage().user + process.cpuUsage().system) / 1000),
     uptimeSec: Math.round(process.uptime())
