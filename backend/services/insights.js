@@ -12,6 +12,7 @@
 
 const metrics = require('./metrics');
 const taxonomy = require('./taxonomy');
+const { maskPII, stripHtml } = require('./normalizer');
 const { wilsonInterval, twoProportionZTest } = require('./statistics');
 
 const crypto = require('crypto');
@@ -269,7 +270,7 @@ function buildGoldExport(feedbacks, auditLabels) {
 
     rows.push({
       feedbackId: String(l.feedbackId),
-      text: fb.originalText || '',
+      text: maskPII(stripHtml(fb.originalText)).text,
       rating: fb.rating ?? null,
       productName,
       productType,

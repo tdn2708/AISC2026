@@ -17,6 +17,7 @@ const { DEFAULT_HALF_LIFE_DAYS, healthAt } = require('./trust_layer');
 const { computeContext, resolveLastSync, normalizeLabels, applyHumanLabels, applyReviewLabel } = require('./context_compute');
 const visobert = require('./visobert_client');
 const { analysisCadence, DEFAULT_CADENCE } = require('./cadence');
+const { activeOrdersOnly } = require('./order_insights');
 
 /**
  * CHIẾN LƯỢC BỘ ĐỆM
@@ -470,15 +471,17 @@ async function doFetch(db, gen, onlyIfChanged) {
     return list;
   };
   // eslint-disable-next-line prefer-const -- rawFeedbacks được nhả (gán null) sau khi gửi sang luồng tính
-  let [rawFeedbacks, transactions, upcoming, auditLabels, reviewLabels, cancelChannels, livePlatforms] = await Promise.all([
+  let [rawFeedbacks, transactions, upcoming, auditLabels, reviewLabels, cancellations, livePlatforms] = await Promise.all([
     readFeedbacks(),
     db.collection('transactions').find({ deliveredAt: { $not: { $gt: asOf } } }, { projection: TXN_PROJECTION }).batchSize(FETCH_BATCH).toArray(),
     db.collection('feedbacks').findOne({ timestamp: { $gt: asOf } }, { projection: { _id: 1 } }),
     db.collection('audit_labels').find({}).toArray(),
     db.collection('review_labels').find({}).toArray(),
-    distinctField(db, 'order_cancellations', 'channel'),
+    db.collection('order_cancellations').find({}, { projection: { _id: 0, orderId: 1, channel: 1 } }).toArray(),
     distinctField(db, 'live_sessions', 'platform', { platform: { $ne: 'simulator' }, simulated: { $ne: true } })
   ]);
+  transactions = activeOrdersOnly(transactions, cancellations);
+  const cancelChannels = [...new Set(cancellations.map((c) => c.channel).filter(Boolean))];
   for (const l of auditLabels) l._id = String(l._id);
   for (const l of reviewLabels) l._id = String(l._id);
   const fetchMs = Date.now() - t0;

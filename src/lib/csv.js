@@ -5,9 +5,19 @@
  */
 export function parseCsv(text) {
   const src = String(text || '').replace(/^\uFEFF/, '');
-  const firstLine = src.split(/\r?\n/, 1)[0] || '';
-  const count = (ch) => (firstLine.match(new RegExp(ch === '\t' ? '\t' : `\\${ch}`, 'g')) || []).length;
-  const delim = [',', ';', '\t'].sort((a, b) => count(b) - count(a))[0];
+  const counts = new Map([[',', 0], [';', 0], ['\t', 0]]);
+  let inQuotes = false;
+  for (let i = 0; i < src.length; i += 1) {
+    const c = src[i];
+    if (c === '"') {
+      if (inQuotes && src[i + 1] === '"') i += 1;
+      else inQuotes = !inQuotes;
+    } else if (!inQuotes) {
+      if (c === '\n' || c === '\r') break;
+      if (counts.has(c)) counts.set(c, counts.get(c) + 1);
+    }
+  }
+  const delim = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a))[0];
 
   const out = [];
   let row = [];
@@ -66,6 +76,14 @@ export function parseVnDate(s) {
   if (!t) return null;
   const pad2 = (x) => String(Number(x)).padStart(2, '0');
   const mVn = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  const isoParts = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T]|$)/);
+  if (mVn || isoParts) {
+    const [year, month, day] = mVn
+      ? [Number(mVn[3]), Number(mVn[2]), Number(mVn[1])]
+      : isoParts.slice(1, 4).map(Number);
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    if (month < 1 || month > 12 || day < 1 || day > lastDay) return null;
+  }
   if (mVn) {
     const iso = `${mVn[3]}-${pad2(mVn[2])}-${pad2(mVn[1])}T${pad2(mVn[4] ?? 12)}:${pad2(mVn[5] ?? 0)}:${pad2(mVn[6] ?? 0)}+07:00`;
     const d = new Date(iso);
@@ -234,6 +252,28 @@ export function buildOrderPayloadRow(rawRow, map = {}, rowNumber = 0) {
     shopVoucher: pick('shopVoucher'),
     buyer: pick('buyer')
   };
+}
+
+/** Máy chủ thay toàn bộ dòng sản phẩm của một đơn trong mỗi lần ghi. */
+export function batchOrderRows(rows, limit) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (!groups.has(row.orderId)) groups.set(row.orderId, []);
+    const group = groups.get(row.orderId);
+    group.push(row);
+    if (group.length > limit) throw new Error(`Đơn ${row.orderId} có hơn ${limit} dòng. Chưa nạp đơn nào trong file.`);
+  }
+  const batches = [];
+  let batch = [];
+  for (const group of groups.values()) {
+    if (batch.length + group.length > limit) {
+      batches.push(batch);
+      batch = [];
+    }
+    batch.push(...group);
+  }
+  if (batch.length) batches.push(batch);
+  return batches;
 }
 
 /** Số tiền kiểu Việt hoặc quốc tế: "1.234.000 ₫", "₫1,234,000", "1234000.00"; không đọc được thì null */

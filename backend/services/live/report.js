@@ -273,10 +273,10 @@ async function buildReport(db, session) {
   if (!session.simulated && session.platform !== 'simulator' && session.startedAt) {
     try {
       const { computeSessionOrderUplift } = require('../order_insights');
-      const proj = { projection: { _id: 0, orderedAt: 1, productName: 1, listingTag: 1, lines: 1 } };
+      const proj = { projection: { _id: 0, orderId: 1, orderedAt: 1, productName: 1, listingTag: 1, lines: 1 } };
       const [txns, cancellations] = await Promise.all([
-        db.collection('transactions').find({}, proj).batchSize(5000).toArray().catch(() => []),
-        db.collection('order_cancellations').find({}, proj).batchSize(5000).toArray().catch(() => [])
+        db.collection('transactions').find({}, proj).batchSize(5000).toArray(),
+        db.collection('order_cancellations').find({}, proj).batchSize(5000).toArray()
       ]);
       if (txns.length || cancellations.length) {
         orderUplift = computeSessionOrderUplift({ transactions: txns, cancellations, session });

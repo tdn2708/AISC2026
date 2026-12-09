@@ -4591,13 +4591,14 @@ test('G1: auditSample(mode=gold) ưu tiên đồ gia dụng, phân tầng theo k
 test('G1: buildGoldExport xuất đủ trường L3, productType, goldSplit và danh sách sản phẩm test', () => {
   const feedbacks = [
     { _id: 'f1', originalText: 'đĩa không quay và nút bấm liệt', rating: 1, productName: 'Lò vi sóng BlueStone MOB-7815', source: 'Tiki', sentiment: 'Negative' },
-    { _id: 'f2', originalText: 'dùng ổn lắm', rating: 5, productName: 'Nồi chiên không dầu BlueStone AFB-5880', source: 'Tiki', sentiment: 'Positive' }
+    { _id: 'f2', originalText: 'dùng ổn lắm sample@example.org', rating: 5, productName: 'Nồi chiên không dầu BlueStone AFB-5880', source: 'Tiki', sentiment: 'Positive' }
   ];
   const labels = [
     { feedbackId: 'f1', correctSentiment: 'Negative', correctCategory: 'ProductQuality', correctCause: 'TechnicalDefect', correctRootCauses: ['MECH_PART', 'CONTROL_FAULT'], sarcasm: false, sampleMode: 'gold', by: 'nguoi1', at: new Date('2026-11-25T00:00:00Z') },
     { feedbackId: 'f2', correctSentiment: 'Positive', correctCategory: 'Other', correctCause: null, correctRootCauses: ['WEAK_HEAT'], sarcasm: false, sampleMode: 'gold', by: 'nguoi1', at: new Date('2026-11-25T00:00:00Z') }
   ];
   const exp = insights.buildGoldExport(feedbacks, labels);
+  assert.strictEqual(exp.rows[1].text, 'dùng ổn lắm [EMAIL]');
   assert.strictEqual(exp.rows.length, 2);
   assert.strictEqual(exp.rows[0].productType, 'Lò vi sóng');
   assert.deepStrictEqual(exp.rows[0].rootCauses, ['MECH_PART', 'CONTROL_FAULT']);
@@ -4790,6 +4791,21 @@ test('G4: prepareInput ghép tiền tố [N sao] [loại hàng] và bỏ tiền 
     '[2 sao] đĩa không quay'
   );
   assert.strictEqual(vc.prepareInput('đĩa không quay', 'masked'), 'đĩa không quay');
+});
+
+test('G4: khóa ghép theo kho giữ phân vùng mù của ID gốc và che PII ở cả hai trường văn bản xuất', () => {
+  const { buildV5Dataset, makeRow } = require('../scripts/export_training_data');
+  const id = '000000000000000000000005';
+  const doc = { _id: `demo_shop:${id}`, sourceFeedbackId: id, originalText: 'Email sample@example.org', labelledBy: 'claude' };
+  assert.ok(insights.isBlindTest(id));
+  assert.ok(!insights.isBlindTest(doc._id));
+  const teacher = [{ feedbackId: doc._id, sentiment: 'Neutral', agreed: true }];
+  const dataset = buildV5Dataset({ docs: [doc], teacher });
+  assert.strictEqual(dataset.counts.teacherSkippedBlind, 1);
+  assert.deepStrictEqual(dataset.train, []);
+  const row = makeRow(doc, teacher[0], 'teacher', 0.5);
+  assert.strictEqual(row.text, 'Email [EMAIL]');
+  assert.strictEqual(row.input, row.text);
 });
 
 test('G4: buildV5Dataset chống rò rỉ theo sản phẩm & Jaccard>=0.8, đúng trọng số và loại nhãn luật', () => {
@@ -5482,6 +5498,17 @@ testAsync('B1: guessOrderMapping khớp chính xác trên đủ 61 cột Shopee 
   const path = require('path');
   const { pathToFileURL } = require('url');
   const csv = await import(pathToFileURL(path.join(__dirname, '..', '..', 'src', 'lib', 'csv.js')).href);
+  const quoted = csv.parseCsv('"Tên, mẫu, SKU";SL\r\nA;2');
+  assert.deepStrictEqual(quoted.rows, [{ 'Tên, mẫu, SKU': 'A', SL: '2' }]);
+  assert.strictEqual(csv.parseVnDate('31/02/2026'), null);
+  assert.strictEqual(csv.parseVnDate('2025-02-29T12:00:00+07:00'), null);
+  assert.strictEqual(csv.parseVnDate('29/02/2024'), '2024-02-29T05:00:00.000Z');
+  const rows = Array.from({ length: 499 }, (_, i) => ({ orderId: String(i) }));
+  const batchInput = [{ orderId: 'X', sku: '1' }, ...rows, { orderId: 'X', sku: '2' }];
+  const batches = csv.batchOrderRows(batchInput, 500);
+  assert.deepStrictEqual(batches.map((b) => b.length), [500, 1]);
+  assert.deepStrictEqual(batches[0].filter((r) => r.orderId === 'X').map((r) => r.sku), ['1', '2']);
+  assert.throws(() => csv.batchOrderRows(Array(501).fill({ orderId: 'X' }), 500), /501|500/);
 
   assert.strictEqual(SHOPEE_61_COLS.length, 61, 'danh sách mẫu phải đủ 61 cột Shopee');
   const map = csv.guessOrderMapping(SHOPEE_61_COLS);
@@ -5794,6 +5821,8 @@ testAsync('B1 & B3: POST /import/orders tách đơn thường / đơn hủy, bă
     const dbDump = JSON.stringify({ tx: collections.transactions, cx: collections.order_cancellations });
     assert.ok(!dbDump.includes('khach_icb_0'), 'không được lưu tên tài khoản người mua dạng thô');
     assert.ok(collections.transactions[0].buyerKey.startsWith('shopee:'), 'buyerKey phải ở dạng băm có muối');
+    // Cùng đơn từng xuất hiện trong một file cũ lúc chưa hủy.
+    collections.transactions.push({ ...collections.order_cancellations[0], status: 'Đang xử lý' });
 
     const res = await reqJson('GET', '/api/orders/insights');
     assert.strictEqual(res.status, 200);
@@ -6287,6 +6316,7 @@ testAsync('B8: liveUplift và báo cáo phiên live so đúng giờ các ngày c
     createdAt: new Date('2026-11-18T20:00:00+07:00'),
     products: []
   };
+  txns.push({ ...cx[cx.length - 1], status: 'Đang xử lý' });
   const insMatch = analyzeOrders({ transactions: txns, cancellations: cx, liveSessions: [matchSession] });
   assert.strictEqual(insMatch.liveUplift.available, true);
   assert.strictEqual(insMatch.liveUplift.baselineBasis, 'same_weekday', 'có >= 2 ngày thứ tư không live thì phải lấy cùng thứ làm nền');

@@ -161,7 +161,8 @@ async function importLabels(file, model, dbOverride) {
   try {
     const col = client.db(realDbName(dbOverride)).collection('teacher_labels');
     if (rows.length) {
-      await col.bulkWrite(rows.map((r) => ({ updateOne: { filter: { feedbackId: r.feedbackId }, update: { $set: r }, upsert: true } })));
+      await col.createIndex({ sourceDb: 1, feedbackId: 1 }, { unique: true });
+      await col.bulkWrite(rows.map((r) => ({ updateOne: { filter: { sourceDb: r.sourceDb, feedbackId: r.feedbackId }, update: { $set: r }, upsert: true } })));
     }
   } finally {
     await client.close();

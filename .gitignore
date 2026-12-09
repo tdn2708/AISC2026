@@ -66,3 +66,8 @@ ckpt_live*/
 *.safetensors
 kaggle/*.zip
 ket_qua_live*/
+
+# Tài liệu bàn giao đã lưu trữ cùng repo
+!docs/archive/BAO-CAO-DON-HANG.md
+!docs/archive/BAO-CAO-MO-HINH.md
+!docs/archive/PROMPT-GEMINI-MO-HINH.md

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { FileUp, Upload, ArrowRight } from 'lucide-react';
 import { GlassPanel, PanelHeader, Button, Select, ProgressBar, Badge, Segmented } from '../ui';
-import { parseCsv, guessMapping, parseVnDate, guessOrderMapping, rowsFromSheet, ORDER_FIELDS, isForbiddenOrderColumn, buildOrderPayloadRow } from '../../lib/csv';
+import { parseCsv, guessMapping, parseVnDate, guessOrderMapping, rowsFromSheet, ORDER_FIELDS, isForbiddenOrderColumn, buildOrderPayloadRow, batchOrderRows } from '../../lib/csv';
 import { fmtInt } from '../../lib/format';
 import { getWorkspace } from '../../lib/workspace';
 
@@ -75,6 +75,11 @@ const ImportCsv = () => {
       return;
     }
     if (!p.header.length || !p.rows.length) { setError('Không đọc được dòng nào. File cần dòng tiêu đề và ít nhất một dòng dữ liệu.'); return; }
+    if (orders && p.rows.length > MAX_ROWS.orders) {
+      reset();
+      setError(`File vượt ${fmtInt(MAX_ROWS.orders)} dòng. Chia file theo mã đơn, giữ mọi dòng của một đơn trong cùng một file.`);
+      return;
+    }
     setFile(f);
     setParsed(p);
     setMap(orders ? guessOrderMapping(p.header) : guessMapping(p.header));
@@ -111,19 +116,10 @@ const ImportCsv = () => {
     const size = CHUNK[kind];
     setProgress({ done: 0, total: rows.length });
     try {
-      let i = 0;
-      while (i < rows.length) {
-        let end = Math.min(rows.length, i + size);
-        // Không cắt đôi các dòng cùng một mã đơn giữa hai lượt gửi
-        if (orders && end < rows.length) {
-          const tailOrder = rows[end - 1].orderId;
-          let probe = end;
-          while (probe < rows.length && rows[probe].orderId === tailOrder && probe - i < 500) probe += 1;
-          if (probe < rows.length || rows[probe - 1]?.orderId === tailOrder) {
-            if (probe - i <= 500) end = probe;
-          }
-        }
-        const batch = rows.slice(i, end);
+      const batches = orders ? batchOrderRows(rows, size)
+        : Array.from({ length: Math.ceil(rows.length / size) }, (_, i) => rows.slice(i * size, (i + 1) * size));
+      let done = 0;
+      for (const batch of batches) {
         if (orders) {
           const { data } = await axios.post('/import/orders', { rows: batch, source, fileName: file?.name }, { timeout: 120000 });
           total.inserted += data.upserted || 0;
@@ -138,12 +134,12 @@ const ImportCsv = () => {
           total.negatives += data.negatives || 0;
           (data.labelledBy || []).forEach((l) => total.labelledBy.add(l));
         }
-        i = end;
-        setProgress({ done: i, total: rows.length });
+        done += batch.length;
+        setProgress({ done, total: rows.length });
       }
       setResult({ ...total, labelledBy: [...total.labelledBy] });
     } catch (e) {
-      setError(e?.response?.data?.error || 'Nạp dở dang: máy chủ không trả lời. Các lô đã gửi vẫn được lưu; nạp lại cả file, dòng trùng sẽ tự bỏ.');
+      setError(e?.response?.data?.error || (axios.isAxiosError(e) ? 'Nạp dở dang. Các lô đã gửi vẫn được lưu. Có thể nạp lại cùng file.' : e.message));
       setResult({ ...total, labelledBy: [...total.labelledBy], partial: true });
     } finally {
       setProgress(null);

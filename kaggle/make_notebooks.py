@@ -46,6 +46,11 @@ TEACHER = [
 - Lượt 2: `do_sample=True, temperature=0.35, top_p=0.9`.
 - Chỉ các câu hai lượt **trùng tập L2** mới mang `agreed: true` để vào tập huấn luyện (trọng số 0,5). Câu bất đồng ghi `agreed: false` để bỏ khỏi train hoặc chuyển hàng đợi duyệt.
 
+**Phạm vi và chạy tiếp:**
+- `ONLY_APPLIANCE = True`: chỉ gán 1.995 câu đồ gia dụng (BlueStone trước), ước khoảng 5 đến 6 giờ trên T4 x2, vừa một phiên Kaggle (12 giờ). Notebook tự dừng ở 11 giờ.
+- Mỗi dòng mang `run` (băm từ mô hình, cấu hình và prompt) và `raw` (câu trả lời gốc hai lượt). Chỉ dùng lại dòng cũ cùng `run`.
+- Bị ngắt giữa chừng: thêm `teacher_output.jsonl` vào dataset (New Version), đặt `NEED_OLD_OUTPUT = True` rồi chạy lại.
+
 **Xong:** tải `/kaggle/working/teacher_output.jsonl` về máy, rồi chạy:
 `cd backend && node scripts/teacher_io.js import đường/dẫn/teacher_output.jsonl --model=Qwen/Qwen3-8B`
 """),
@@ -54,8 +59,12 @@ MODEL_ID = "Qwen/Qwen3-8B"      # hoặc "Qwen/Qwen3-4B" để nhanh hơn
 BATCH = 8
 MAX_NEW_TOKENS = 360
 PASS2_TEMP = 0.35
+MAX_HOURS = 11.0                # Kaggle ngắt ở 12 giờ: tự dừng sớm để lưu kết quả trọn vẹn
+ONLY_APPLIANCE = True           # chỉ gán câu đồ gia dụng (L3 chỉ có nghĩa với nhóm này); BlueStone chạy trước
+NEED_OLD_OUTPUT = False         # đặt True khi chạy TIẾP một lượt bị ngắt: thiếu kết quả cũ thì dừng ngay
 
-import glob, json, os, re, time
+import glob, hashlib, json, os, re, time
+NB_START = time.time()
 inp = glob.glob("/kaggle/input/**/teacher_input.jsonl", recursive=True)[0]
 raw_tax = json.load(open(glob.glob("/kaggle/input/**/taxonomy.json", recursive=True)[0], encoding="utf-8"))
 tax_cats = raw_tax["categories"] if isinstance(raw_tax, dict) else raw_tax
@@ -63,20 +72,16 @@ root_pack = (raw_tax.get("rootPacks") or {}).get("gia_dung", []) if isinstance(r
 
 OUT = "/kaggle/working/teacher_output.jsonl"
 rows = [json.loads(l) for l in open(inp, encoding="utf-8") if l.strip()]
-done = set()
-if os.path.exists(OUT):
-    done = {json.loads(l)["id"] for l in open(OUT, encoding="utf-8") if l.strip()}
-todo = [r for r in rows if r["id"] not in done]
-print(f"{len(rows)} đánh giá, đã có {len(done)}, còn {len(todo)} | số khóa L3 gia_dung: {len(root_pack)}")
-"""),
-    ("code", """
-import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
-tok = AutoTokenizer.from_pretrained(MODEL_ID)
-tok.padding_side = "left"
-model = AutoModelForCausalLM.from_pretrained(MODEL_ID, torch_dtype=torch.float16, device_map="auto")
-model.eval()
-print("Đã nạp", MODEL_ID)
+missing_not = [r["key"] for r in root_pack if not r.get("notThis")]
+if not root_pack or missing_not or not raw_tax.get("failureTimings"):
+    raise RuntimeError("taxonomy.json trong dataset là bản CŨ (thiếu ranh giới notThis hoặc failureTimings). "
+                       "Tải lại nlp_service/data/real/taxonomy.json rồi tạo New Version.")
+if ONLY_APPLIANCE:
+    if any("isAppliance" not in r for r in rows):
+        raise RuntimeError("teacher_input.jsonl trong dataset là bản CŨ (thiếu isAppliance). Tải lại tệp này rồi tạo New Version.")
+    rows = [r for r in rows if r["isAppliance"]]
+rows.sort(key=lambda r: not str(r.get("sourceDb") or "").startswith("cr_t_"))  # kho shop (BlueStone) trước, giữ thứ tự trong kho
+print(f"{len(rows)} đánh giá cần gán | số khóa L3 gia_dung: {len(root_pack)}")
 """),
     ("code", """
 TAXONOMY = "\\n".join(
@@ -133,11 +138,26 @@ def parse(text):
     if o.get("sentiment") not in ("Positive", "Negative", "Neutral"):
         return None
     issues = []
-    for x in o.get("issues") or []:
-        c, z = (x or {}).get("category"), (x or {}).get("cause")
+    raw_issues = o.get("issues")
+    if not isinstance(raw_issues, list):
+        return None
+    for x in raw_issues:
+        if not isinstance(x, dict):
+            return None
+        c, z = x.get("category"), x.get("cause")
+        if not isinstance(c, str) or (z is not None and not isinstance(z, str)):
+            return None
         if c in CATS:
-            issues.append({"category": c, "cause": z if z in CATS[c] else None})
+            if z not in CATS[c]:
+                # Mô hình hay ghi nhầm mã L3 vào ô cấp 2 (vd cause = NOISE): đổi về cấp 2 cha cùng nhóm
+                parent = ROOTS_MAP.get(str(z or "").strip().upper())
+                z = parent[1] if parent and parent[0] == c else None
+            item = {"category": c, "cause": z}
+            if item not in issues:
+                issues.append(item)
     raw_roots = o.get("root_causes") or o.get("rootCauses") or []
+    if not isinstance(raw_roots, list):
+        return None
     roots = []
     for rk in raw_roots:
         rk_s = str(rk or "").strip().upper()
@@ -163,9 +183,67 @@ def l2_set(lab):
     return {(x["category"], x["cause"]) for x in (lab.get("issues") or [])}
 """),
     ("code", """
+# PHIÊN BẢN LƯỢT CHẠY: băm từ mô hình, cấu hình sinh và nguyên văn prompt. Mỗi dòng kết quả mang `run`,
+# nên đổi prompt hay taxonomy là không thể trộn lẫn nhãn cũ với nhãn mới.
+RUN_ID = hashlib.sha1(json.dumps([MODEL_ID, MAX_NEW_TOKENS, PASS2_TEMP, SYSTEM], ensure_ascii=False).encode("utf-8")).hexdigest()[:12]
+
+# CHẠY TIẾP: /kaggle/working trống khi mở phiên mới, nên đọc cả teacher_output* trong dataset đã gắn
+# (trình duyệt có thể lưu thành .txt). Chỉ giữ dòng cùng RUN_ID; bỏ dòng ghi dở, trùng hoặc ngoài phạm vi.
+def row_key(r):
+    return (r.get("sourceDb"), r["id"])
+
+ids = {row_key(r) for r in rows}
+old_files = [OUT] if os.path.exists(OUT) else []
+old_files += sorted(p for ext in ("jsonl", "txt", "json") for p in glob.glob(f"/kaggle/input/**/teacher_output*.{ext}", recursive=True))
+kept, skipped, other_run = {}, 0, 0
+for path in old_files:
+    with open(path, encoding="utf-8-sig", errors="replace") as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError:
+                skipped += 1
+                continue
+            if not isinstance(rec, dict) or rec.get("run") != RUN_ID:
+                other_run += 1
+            elif not isinstance(rec.get("id"), str) or not isinstance(rec.get("sourceDb"), (str, type(None))):
+                skipped += 1
+            elif row_key(rec) not in ids or row_key(rec) in kept:
+                skipped += 1
+            else:
+                kept[row_key(rec)] = rec
+print("Phiên bản prompt:", RUN_ID, "| tệp kết quả cũ:", old_files or "không có")
+print(f"Dùng lại {len(kept)} dòng | bỏ {other_run} dòng khác phiên bản prompt, {skipped} dòng hỏng, trùng hoặc ngoài phạm vi")
+if NEED_OLD_OUTPUT and not kept:
+    raise RuntimeError("KHÔNG có dòng kết quả cũ nào cùng phiên bản prompt. Thêm teacher_output vào dataset (New Version), "
+                       "cập nhật dataset trong notebook; hoặc đặt NEED_OLD_OUTPUT = False để chạy từ đầu.")
+tmp = OUT + ".tmp"
+with open(tmp, "w", encoding="utf-8") as fh:
+    for rec in kept.values():
+        fh.write(json.dumps(rec, ensure_ascii=False) + "\\n")
+os.replace(tmp, OUT)
+todo = [r for r in rows if row_key(r) not in kept]
+print(f"{len(rows)} đánh giá, đã có {len(kept)}, còn {len(todo)}")
+"""),
+    ("code", """
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+tok = AutoTokenizer.from_pretrained(MODEL_ID)
+tok.padding_side = "left"
+model = AutoModelForCausalLM.from_pretrained(MODEL_ID, torch_dtype=torch.float16, device_map="auto")
+model.eval()
+print("Đã nạp", MODEL_ID)
+"""),
+    ("code", """
 started, bad, agreed_n, disagreed_n = time.time(), 0, 0, 0
+stopped = False
 with open(OUT, "a", encoding="utf-8") as f:
     for i in range(0, len(todo), BATCH):
+        if time.time() - NB_START > MAX_HOURS * 3600:
+            stopped = True
+            break
         part = todo[i:i + BATCH]
         prompts = [build(r) for r in part]
         enc = tok(prompts, return_tensors="pt", padding=True).to(model.device)
@@ -198,6 +276,8 @@ with open(OUT, "a", encoding="utf-8") as f:
                 **lab1,
                 "rootCauses": roots_final,
                 "agreed": same_l2,
+                "run": RUN_ID,
+                "raw": [o1.strip(), o2.strip()],
                 **({} if same_l2 or not lab2 else {"pass2Issues": lab2["issues"]}),
             }
             f.write(json.dumps(rec, ensure_ascii=False) + "\\n")
@@ -207,18 +287,24 @@ with open(OUT, "a", encoding="utf-8") as f:
             el = time.time() - started
             rate = agreed_n / max(1, agreed_n + disagreed_n) * 100
             print(f"{n}/{len(todo)} | {el/60:.1f} phút | trùng L2: {rate:.1f}% | hỏng {bad}", flush=True)
-print(f"Xong. Trùng 2 lượt L2: {agreed_n}/{agreed_n + disagreed_n} ({agreed_n/max(1, agreed_n+disagreed_n)*100:.1f}%), hỏng JSON: {bad}")
+if stopped:
+    print(f"TỰ DỪNG sau {MAX_HOURS} giờ: tải teacher_output.jsonl, đưa vào dataset rồi chạy lại để làm tiếp.")
+print(f"{'Đã lưu phần vừa chạy' if stopped else 'Xong'}. Phần vừa chạy, trùng 2 lượt L2: {agreed_n}/{agreed_n + disagreed_n} ({agreed_n/max(1, agreed_n+disagreed_n)*100:.1f}%), hỏng JSON: {bad}")
 """),
     ("code", """
 # Kiểm tra nhanh phân bố nhãn, tỉ lệ trùng 2 lượt và top L3
 from collections import Counter
 out = [json.loads(l) for l in open(OUT, encoding="utf-8") if l.strip()]
 agreed = [o for o in out if o.get("agreed", True)]
-print(f"Tổng: {len(out)} | trùng 2 lượt L2: {len(agreed)} ({len(agreed)/max(1,len(out))*100:.1f}%)")
+print(f"Tổng: {len(out)}/{len(rows)} | trùng 2 lượt L2: {len(agreed)} ({len(agreed)/max(1,len(out))*100:.1f}%)")
 print("Cảm xúc:", Counter(o["sentiment"] for o in agreed))
 print("Mỉa mai:", sum(o.get("sarcasm", False) for o in agreed), "/", len(agreed))
 rc = Counter(k for o in agreed for k in (o.get("rootCauses") or []))
-print("Top L3 gia_dung:", rc.most_common(18))
+print("Top L3 gia_dung:", rc.most_common(19))
+iss = [x for o in out for x in o["issues"]]
+print(f"Lượt vấn đề: {len(iss)} | nguyên nhân cấp 2 trống: {sum(x['cause'] is None for x in iss)}")
+print("Lúc phát hiện:", Counter(o["failureTiming"] for o in out if o["rootCauses"]))
+print("Phiên bản prompt trong tệp:", Counter(o.get("run") for o in out))
 """),
 ]
 

@@ -197,7 +197,7 @@ async function pendingOrderAlerts(db, ctx, { nowMs = Date.now() } = {}) {
     } else {
       const [txns, cancellations] = await Promise.all([
         db.collection('transactions').find({}, { projection: { _id: 0 } }).batchSize(5000).toArray(),
-        db.collection('order_cancellations').find({}, { projection: { _id: 0 } }).batchSize(5000).toArray().catch(() => [])
+        db.collection('order_cancellations').find({}, { projection: { _id: 0 } }).batchSize(5000).toArray()
       ]);
       if (!txns.length && !cancellations.length) return [];
       const insights = analyzeOrders({ transactions: txns, cancellations, feedbacks: ctx?.items || [], skipModel: true });

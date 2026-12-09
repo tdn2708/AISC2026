@@ -324,11 +324,18 @@ function computeLiveUplift(allOrders, liveSessions = []) {
 }
 
 /**
- * Phân tích toàn diện đơn hàng + đơn hủy + đánh giá chéo kênh (B3, B6, B8).
+ * Một mã đơn có thể nằm ở cả hai sổ khi shop nạp lại file. Bản đã hủy được ưu tiên.
  */
+function activeOrdersOnly(transactions, cancellations) {
+  if (!Array.isArray(transactions)) return [];
+  if (!cancellations.length) return transactions;
+  const cancelledIds = new Set(cancellations.filter((d) => d.orderId != null && d.orderId !== '').map((d) => String(d.orderId)));
+  return transactions.filter((d) => d.orderId == null || !cancelledIds.has(String(d.orderId)));
+}
+
 function analyzeOrders({ transactions = [], cancellations = [], feedbacks = [], liveSessions = [], skipModel = false } = {}) {
-  const activeDocs = Array.isArray(transactions) ? transactions : [];
   const cancelDocs = Array.isArray(cancellations) ? cancellations : [];
+  const activeDocs = activeOrdersOnly(transactions, cancelDocs);
   const totalOrders = activeDocs.length + cancelDocs.length;
 
   if (totalOrders === 0) {
@@ -979,7 +986,7 @@ function computeSessionOrderUplift({ transactions = [], cancellations = [], sess
     return { available: false, hasOrderBook, reason: 'Phiên mô phỏng không đối chiếu đơn thật', sessionsMatched: 0 };
   }
   const allOrders = [
-    ...(transactions || []).map((doc) => ({
+    ...activeOrdersOnly(transactions, cancellations || []).map((doc) => ({
       isCancelled: false,
       orderedMs: doc?.orderedAt ? new Date(doc.orderedAt).getTime() : NaN,
       lines: linesOfOrder(doc)
@@ -1002,5 +1009,6 @@ module.exports = {
   parseCancelReason,
   computeLiveUplift,
   computeSessionOrderUplift,
+  activeOrdersOnly,
   analyzeOrders
 };

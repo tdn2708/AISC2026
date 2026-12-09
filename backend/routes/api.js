@@ -2117,7 +2117,7 @@ router.get('/orders/insights', wrap(async (req, res) => {
   const txnFilter = isDemo ? { collectedVia: 'import' } : {};
   const [txns, cancellations, liveSessions] = await Promise.all([
     req.db.collection('transactions').find(txnFilter, { projection: { _id: 0 } }).batchSize(5000).toArray(),
-    req.db.collection('order_cancellations').find({}, { projection: { _id: 0 } }).batchSize(5000).toArray().catch(() => []),
+    req.db.collection('order_cancellations').find({}, { projection: { _id: 0 } }).batchSize(5000).toArray(),
     req.db.collection('live_sessions')
       .find({ platform: { $ne: 'simulator' }, simulated: { $ne: true } }, { projection: { _id: 1, platform: 1, startedAt: 1, endedAt: 1, lastActiveAt: 1 } })
       .limit(100)

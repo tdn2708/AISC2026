@@ -34,11 +34,12 @@ Lệnh này tạo hai tệp trong `nlp_service/data/real/`:
    - Accelerator: **GPU T4 x2**
    - Internet: **On**
    - Add Data: dataset `customer-radar-real`
-3. Bấm Run All. Thời gian:
-   - Qwen3-8B: khoảng 2–4 giờ cho khoảng 4.000 câu;
-   - đổi `MODEL_ID = "Qwen/Qwen3-4B"` thì nhanh gấp đôi.
+3. Chọn **Save Version → Save & Run All (Commit)**. Mặc định chỉ gán 1.995 câu đồ gia dụng (`ONLY_APPLIANCE = True`, BlueStone trước).
+   - Lượt 11/2026 (prompt ngắn hơn) mất khoảng 8,6 giây mỗi câu trên T4 x2, nên ước khoảng 5 đến 6 giờ. Kaggle ngắt ở 12 giờ, notebook tự dừng ở 11 giờ.
+   - Log in `Phiên bản prompt: <mã>`. Mỗi dòng kết quả mang mã này (`run`) và câu trả lời gốc (`raw`). Notebook chỉ dùng lại dòng cùng mã, nên không trộn nhãn của hai bản prompt.
+   - Dataset còn `taxonomy.json` hay `teacher_input.jsonl` bản cũ thì notebook dừng ngay, trước khi nạp mô hình.
 
-   Nếu bị ngắt giữa chừng, chạy lại: notebook tự làm tiếp từ chỗ dừng.
+   Chạy tiếp khi bị ngắt: `/kaggle/working` trống ở phiên mới. Tải `teacher_output.jsonl` (trình duyệt có thể lưu thành `.txt`, vẫn dùng được) từ tab Output, thêm vào dataset (New Version), cập nhật dataset trong notebook, đặt `NEED_OLD_OUTPUT = True` rồi chạy lại.
 4. Tải `/kaggle/working/teacher_output.jsonl` về máy.
 
 ## 3. Nhập nhãn thầy và xuất bộ huấn luyện (trên máy)

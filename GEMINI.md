@@ -5,7 +5,7 @@ Hướng dẫn cho Gemini khi làm việc trong repo Customer Radar. Hiểu sâu
 ## Đọc trước khi sửa
 
 1. [CLAUDE.md](CLAUDE.md): lệnh chạy, kiến trúc (hai kho dữ liệu, Trust Layer, worker tính ngữ cảnh, đăng nhập), luật prod. Áp dụng nguyên cho Gemini.
-2. Việc đang giao (20/11): [KE-HOACH-QUAN-TRI-MAY-CHU.md](KE-HOACH-QUAN-TRI-MAY-CHU.md) (tài khoản quản trị máy chủ và bàn điều khiển tài khoản). Làm đúng thứ tự giai đoạn ở mục 7, báo cáo vào `BAO-CAO-QUAN-TRI.md` theo mục 11. Việc cũ đã xong: [KE-HOACH-QUAN-GIA.md](KE-HOACH-QUAN-GIA.md).
+2. Đọc [CODEX.md](CODEX.md) để nắm kết quả rà soát và việc còn mở. Phần triển khai độ tin, đơn hàng và mô hình đã xong, tài liệu bàn giao nằm trong [docs/archive](docs/archive). Công việc mô hình tiếp tục theo [KE-HOACH-MO-HINH-NGUYEN-NHAN.md](KE-HOACH-MO-HINH-NGUYEN-NHAN.md). Kiến trúc Quản gia và quản trị nằm trong [KIEN-TRUC-CHI-TIET.md](KIEN-TRUC-CHI-TIET.md).
 3. Việc giao diện: [DESIGN.md](DESIGN.md) (hệ thiết kế đã khóa) và [KE-HOACH-GIAO-DIEN.md](KE-HOACH-GIAO-DIEN.md) mục 1, 2, 8.
 
 ## Luật không được phá
@@ -18,7 +18,7 @@ Hướng dẫn cho Gemini khi làm việc trong repo Customer Radar. Hiểu sâu
   Không chạy `npm run seed` thiếu hai biến database trên. Không xóa database hay collection nào, trừ database có tên chứa `_test` và chỉ sau khi kiểm tên trong code.
 - **Không gọi API prod** (`aisc2026-q1vx.onrender.com`) để thử. Thử trên backend local.
 - **Không in, không ghi ra file, không đưa vào commit**: nội dung `backend/.env`, `nlp_service/.env`, token GitHub trong `.git/config`, `PII_SALT`, `WRITE_KEY`, `ZALO_BOT_TOKEN`, `ZALO_WEBHOOK_SECRET`, khóa API, token phiên. Không sửa file `.env`.
-- **Không sửa**: `backend/evaluation/results.json`, `handoff-customer-radar.md`, `src/vendor/**`, `.github/**`.
+- **Không sửa**: `backend/evaluation/results.json`, `src/vendor/**`, `.github/**`.
 - **Không thêm thư viện npm** khi kế hoạch không ghi rõ. Máy chủ Render chỉ có 512 MB RAM.
 - **Không xóa route hay cây component** nếu kế hoạch không ghi rõ file nào.
 - Trình duyệt tự động không được tải file vào thư mục repo (Vite sập vì file `.crdownload`); ảnh chụp và file tạm để ngoài repo.

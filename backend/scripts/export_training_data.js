@@ -55,7 +55,7 @@ function makeRow(doc, label, source, weight) {
     feedbackId: String(doc._id || ''),
     productName,
     ...(productType ? { productType } : {}),
-    text: doc.originalText,
+    text: prepareInput(doc.originalText, INPUT_MODE),
     input: prepareInput(doc.originalText, INPUT_MODE, rating, productType),
     inputMode: INPUT_MODE,
     inputRating: rating !== null,
@@ -151,9 +151,9 @@ function buildV5Dataset({ docs = [], human = [], teacher = [], teacherWeight = 0
     const id = String(t.feedbackId);
     if (humanIds.has(id)) { counts.teacherSkippedHuman += 1; continue; }
     if (t.agreed === false) { counts.teacherSkippedDisagreed += 1; continue; }
-    if (isBlindTest(id)) { counts.teacherSkippedBlind += 1; continue; }
     const doc = byId.get(id);
     if (!doc || !String(doc.originalText || '').trim()) { counts.missingDoc += 1; continue; }
+    if (isBlindTest(doc.sourceFeedbackId ?? doc._id)) { counts.teacherSkippedBlind += 1; continue; }
     const pKey = normalizeProductKey(doc.productName);
     if (pKey && testProductKeys.has(pKey)) { counts.teacherSkippedTestProduct += 1; continue; }
     if (pKey && devProductKeys.has(pKey)) { counts.teacherSkippedDevProduct += 1; continue; }
@@ -174,7 +174,7 @@ function buildV5Dataset({ docs = [], human = [], teacher = [], teacherWeight = 0
     }
     if (by !== 'claude') continue;
     if (!String(doc.originalText || '').trim()) continue;
-    if (isBlindTest(id)) continue;
+    if (isBlindTest(doc.sourceFeedbackId ?? doc._id)) continue;
     const pKey = normalizeProductKey(doc.productName);
     if ((pKey && testProductKeys.has(pKey)) || goldSplit(doc.productName) === 'test') {
       counts.claudeSkippedTestProduct += 1;
@@ -235,7 +235,7 @@ async function main() {
   const client = await MongoClient.connect(process.env.MONGODB_URI);
   const allDocs = [];
   const allHuman = [];
-  const allTeacher = [];
+  const teacherByFeedback = new Map();
   const teacherModels = new Set();
   try {
     for (const dbName of dbNames) {
@@ -247,11 +247,15 @@ async function main() {
         db.collection('audit_labels').find({}).toArray(),
         db.collection('teacher_labels').find({}).toArray()
       ]);
-      for (const d of docs) allDocs.push({ ...d, _id: `${dbName}:${String(d._id)}` });
+      for (const d of docs) allDocs.push({ ...d, sourceFeedbackId: String(d._id), _id: `${dbName}:${String(d._id)}` });
       for (const h of human) allHuman.push({ ...h, feedbackId: `${dbName}:${String(h.feedbackId)}` });
       for (const t of teacher) {
         if (t.model) teacherModels.add(t.model);
-        allTeacher.push({ ...t, feedbackId: `${dbName}:${String(t.feedbackId)}` });
+        const feedbackId = `${t.sourceDb || dbName}:${String(t.feedbackId)}`;
+        const previous = teacherByFeedback.get(feedbackId);
+        if (!previous || (t.importedAt ?? 0) >= (previous.importedAt ?? 0)) {
+          teacherByFeedback.set(feedbackId, { ...t, feedbackId });
+        }
       }
     }
   } finally {
@@ -261,7 +265,7 @@ async function main() {
   const { train, dev, test, counts, testProducts } = buildV5Dataset({
     docs: allDocs,
     human: allHuman,
-    teacher: allTeacher,
+    teacher: [...teacherByFeedback.values()],
     teacherWeight,
     claudeWeight
   });
