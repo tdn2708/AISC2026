@@ -1,7 +1,7 @@
 const { decisionEffect } = require('./insights');
 
 const DAY = 86400000;
-const { activeOrdersOnly, linesOfOrder, hasReturn } = require('./order_insights');
+const { linesOfOrder, hasReturn } = require('./order_insights');
 const { modelCodeOf } = require('./product_group');
 
 function orderEffect(decision, now, orders) {
@@ -28,20 +28,34 @@ function orderEffect(decision, now, orders) {
 async function loadOrderWindows(db, decisions) {
   const targets = decisions.filter((d) => d.work?.completedAt && d.alertId?.startsWith('Orders|') && !d.alertId.split('|')[2]?.startsWith('SALE_'));
   if (!targets.length) return [];
-  const windows = targets.map((d) => {
-    const at = new Date(d.work.completedAt).getTime();
-    return { orderedAt: { $gte: new Date(at - 7 * DAY), $lt: new Date(at + 7 * DAY) } };
-  });
+  const times = targets.map((d) => +new Date(d.work.completedAt)).filter(Number.isFinite).sort((a, b) => a - b);
+  const windows = [];
+  for (const at of times) {
+    const start = new Date(at - 7 * DAY);
+    const end = new Date(at + 7 * DAY);
+    const last = windows[windows.length - 1]?.orderedAt;
+    if (last && start <= last.$lt) last.$lt = end;
+    else windows.push({ orderedAt: { $gte: start, $lt: end } });
+  }
+  if (!windows.length) return [];
   const projection = { _id: 0, orderedAt: 1, orderId: 1, productName: 1, modelCode: 1, lines: 1, returnStatus: 1, returnQty: 1 };
-  const [active, cancelled] = await Promise.all(['transactions', 'order_cancellations'].map((name) =>
-    db.collection(name).find({ $or: windows }, { projection }).toArray()));
+  const models = new Set(targets.map((d) => d.alertId.split('|')[2]));
+  const cancelledIds = new Set();
   const rows = [];
   function append(doc, cancelled) {
-    for (const line of linesOfOrder(doc)) rows.push({ time: +new Date(doc.orderedAt), cancelled, returned: hasReturn(doc, line),
-      model: line.modelCode || modelCodeOf(line.productName) || line.productName });
+    for (const line of linesOfOrder(doc)) {
+      const model = line.modelCode || modelCodeOf(line.productName) || line.productName;
+      if (models.has(model)) rows.push({ time: +new Date(doc.orderedAt), cancelled, returned: hasReturn(doc, line), model });
+    }
   }
-  for (const doc of activeOrdersOnly(active, cancelled)) append(doc, false);
-  for (const doc of cancelled) append(doc, true);
+  const dates = (name) => db.collection(name).find({ $or: windows }, { projection }).batchSize(256);
+  for await (const doc of dates('order_cancellations')) {
+    if (doc.orderId != null && doc.orderId !== '') cancelledIds.add(String(doc.orderId));
+    append(doc, true);
+  }
+  for await (const doc of dates('transactions')) {
+    if (doc.orderId == null || !cancelledIds.has(String(doc.orderId))) append(doc, false);
+  }
   return rows;
 }
 

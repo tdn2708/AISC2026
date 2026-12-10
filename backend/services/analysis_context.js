@@ -345,6 +345,11 @@ function backgroundRefresh(db, opts) {
 function refresh(db, { onlyIfChanged }) {
   const st = stateFor(db);
   if (st.ongoing && st.ongoing.generation === st.generation) return st.ongoing.promise;
+  if (st.ongoing) {
+    // Finish the old read before allocating the next generation's order book.
+    const retry = () => getContext(db, { fresh: true });
+    return st.ongoing.promise.then(retry, retry);
+  }
 
   const gen = st.generation;
   const promise = doFetch(db, gen, onlyIfChanged).finally(() => {

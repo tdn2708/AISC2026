@@ -67,6 +67,7 @@ async function ensureIndexes(db) {
     // ghi CÓ khóa, nên dữ liệu seed cũ không có trường này không bị ảnh hưởng.
     ['feedbacks', { dedupKey: 1 }, { unique: true, partialFilterExpression: { dedupKey: { $type: 'string' } } }],
     ['transactions', { orderId: 1 }, { unique: true }],
+    ['transactions', { orderedAt: 1 }],
     ['order_cancellations', { orderId: 1 }, { unique: true }],
     ['order_cancellations', { orderedAt: 1 }],
     ['order_cancellations', { modelCode: 1 }],
@@ -77,7 +78,8 @@ async function ensureIndexes(db) {
     // Livestream: Hộp việc hôm nay đếm đơn chưa lên và khiếu nại chưa đưa theo phiên
     ['live_comments', { sessionId: 1, intent: 1, orderStatus: 1 }],
     ['live_comments', { sessionId: 1, intent: 1, pushedToFeedback: 1 }],
-    ['recommendation_log', { alertId: 1 }, { unique: true }]
+    ['recommendation_log', { alertId: 1 }, { unique: true }],
+    ['recommendation_log', { at: -1 }]
   ];
   // Một chỉ mục tạo hỏng (ví dụ dữ liệu cũ đang trùng khóa) chỉ được cảnh báo,
   // không được kéo sập cả máy chủ lúc khởi động như bản cũ

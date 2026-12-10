@@ -713,7 +713,8 @@ function bundle(recommendations) {
 function buildAll(alerts, options = {}) {
   const learning = learnFromDecisions(options.decisions || []);
   learning.outcomes = learnOutcomes(options.decisions || [], options.items || [], options.now || new Date(), options.windowDays || 7);
-  const recommendations = alerts.map((a) => buildRecommendation(a, { ...options, learning }));
+  const transactions = alerts.length ? evidenceProfile.indexOrders(options.transactions) : null;
+  const recommendations = alerts.map((a) => buildRecommendation(a, { ...options, transactions, learning }));
 
   // Thứ tự trình bày là thứ tự giá trị kỳ vọng của hành động tốt nhất
   // trong mỗi khuyến nghị, không phải thứ tự điểm nghiêm trọng. Cảnh báo

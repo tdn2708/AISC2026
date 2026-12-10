@@ -11,7 +11,7 @@
  */
 
 const { ORDER_PLAYBOOKS } = require('./playbook_library');
-const { analyzeOrders } = require('./order_insights');
+const { analyzeOrders, ORDER_REPORT_PROJECTION } = require('./order_insights');
 const { findDecision } = require('./decision_match');
 
 const fmtInt = (n) => Number(n ?? 0).toLocaleString('vi-VN');
@@ -195,18 +195,22 @@ async function pendingOrderAlerts(db, ctx, { nowMs = Date.now() } = {}) {
     if (hit && hit.key === key && nowMs - hit.at < ALERT_MEMO_TTL_MS) {
       alerts = hit.alerts;
     } else {
-      const [txns, cancellations] = await Promise.all([
-        db.collection('transactions').find({}, { projection: { _id: 0 } }).batchSize(5000).toArray(),
-        db.collection('order_cancellations').find({}, { projection: { _id: 0 } }).batchSize(5000).toArray()
-      ]);
-      if (!txns.length && !cancellations.length) return [];
-      const insights = analyzeOrders({ transactions: txns, cancellations, feedbacks: ctx?.items || [], skipModel: true });
-      alerts = buildOrderAlerts(insights);
-      if (alertMemo.size > 20) alertMemo.clear();
-      alertMemo.set(db.databaseName, { key, at: nowMs, alerts });
+      alerts = await require('./order_report_jobs').runOrderReport(`alerts|${db.databaseName}|${key}`, async () => {
+        const [txns, cancellations] = await Promise.all([
+          db.collection('transactions').find({}, { projection: ORDER_REPORT_PROJECTION }).batchSize(512).toArray(),
+          db.collection('order_cancellations').find({}, { projection: ORDER_REPORT_PROJECTION }).batchSize(512).toArray()
+        ]);
+        if (!txns.length && !cancellations.length) return [];
+        const insights = analyzeOrders({ transactions: txns, cancellations, feedbacks: ctx?.items || [], skipModel: true });
+        const alerts = buildOrderAlerts(insights);
+        if (alertMemo.size > 20) alertMemo.clear();
+        alertMemo.set(db.databaseName, { key, at: nowMs, alerts });
+        return alerts;
+      });
     }
     return alerts.filter((a) => !findDecision(a.id, decisions, nowMs));
-  } catch {
+  } catch (err) {
+    if (err.status === 429) throw err;
     return [];
   }
 }

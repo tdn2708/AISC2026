@@ -206,10 +206,17 @@ function profileDimension(dim, evidence, baseline) {
  * hiển thị nó cạnh con số tiền — một con số cận dưới bị trình bày như
  * con số đầy đủ sẽ dẫn tới quyết định sai về mức ưu tiên.
  */
+function indexOrders(transactions) {
+  if (transactions instanceof Map) return transactions;
+  const index = new Map();
+  for (const row of transactions || []) {
+    if (row.orderId != null) index.set(String(row.orderId), row);
+  }
+  return index;
+}
+
 function estimateRevenueAtRisk(evidence, transactions) {
-  const byOrder = transactions instanceof Map ? transactions : new Map(
-    (transactions || []).filter((t) => t.orderId != null).map((t) => [String(t.orderId), t])
-  );
+  const byOrder = indexOrders(transactions);
   const orders = new Map();
   let linked = 0;
   for (const f of evidence) {
@@ -310,6 +317,7 @@ function profileEvidence(evidence, baseline, options = {}) {
 }
 
 module.exports = {
+  indexOrders,
   profileEvidence,
   profileDimension,
   estimateRevenueAtRisk,

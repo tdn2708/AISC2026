@@ -2306,6 +2306,50 @@ test('Đề xuất: việc bổ sung dữ liệu tách ra mục riêng; kết qu
   assert.strictEqual(learned.components.measuredOutcomes, 1);
 });
 
+test('Nạp sổ đơn giới hạn kích thước lô và cộng số ghi Mongo xác nhận', async () => {
+  const { upsertOrderBatch } = require('../services/order_import');
+  const sizes = [];
+  const docs = Array.from({ length: 1201 }, (_, index) => ({ orderId: String(index), amount: null }));
+  const collection = {
+    createIndex: async (fields, opts) => assert.ok(fields.orderId === 1 && opts.unique),
+    bulkWrite: async (ops) => {
+      sizes.push(ops.length);
+      assert.ok(ops.every((op) => op.updateOne.upsert && !Object.hasOwn(op.updateOne.update.$set, 'amount')));
+      return { upsertedCount: ops.length, modifiedCount: 0 };
+    }
+  };
+  assert.deepStrictEqual(await upsertOrderBatch(collection, docs, new Date()), { inserted: 1201, modified: 0 });
+  assert.deepStrictEqual(sizes, [500, 500, 201]);
+});
+
+test('Cửa sổ theo dõi giao nhau dùng chung cursor và giữ trạng thái hủy', async () => {
+  const { loadOrderWindows } = require('../services/execution');
+  const at = new Date('2026-12-01T00:00:00Z');
+  const decision = { alertId: 'Orders|RETURN_HIGH|A|2026-12-01', work: { completedAt: at } };
+  const row = (orderId, modelCode) => ({ orderId, modelCode, orderedAt: at });
+  const db = { collection: (name) => ({ find: (filter) => {
+    assert.strictEqual(filter.$or.length, 1);
+    return { batchSize: () => (name === 'transactions' ? [row('1', 'A'), row('2', 'A'), row('3', 'B')] : [row('1', 'A')]) };
+  } }) };
+  const rows = await loadOrderWindows(db, [decision, decision]);
+  assert.deepStrictEqual(rows.map((r) => [r.model, r.cancelled]), [['A', true], ['A', false]]);
+});
+
+test('Báo cáo đơn hàng chia sẻ lượt quét, trả lại hàng đợi sau lỗi', async () => {
+  const { runOrderReport } = require('../services/order_report_jobs');
+  let calls = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const build = () => runOrderReport('same', async () => { calls += 1; await gate; return 123; });
+  const requests = Array.from({ length: 40 }, build);
+  const failed = runOrderReport('other', () => { throw new Error('read failed'); });
+  release();
+  assert.ok((await Promise.all(requests)).every((v) => v === 123));
+  assert.strictEqual(calls, 1);
+  await assert.rejects(failed, /read failed/);
+  assert.strictEqual(await runOrderReport('other', () => 124), 124);
+});
+
 test('Thực hiện: đúng trạng thái, chủ việc, chứng từ và mã xác nhận gắn kho', async () => {
   const { updateExecution, executionEffect } = require('../services/execution');
   const { incidentRef } = require('../services/butler/incident_ref');
@@ -6364,7 +6408,7 @@ testAsync('B8: liveUplift và báo cáo phiên live so đúng giờ các ngày c
   });
   const mkArrCur = (arr) => ({
     batchSize() { return this; },
-    async toArray() { return arr.slice(); }
+    async *[Symbol.asyncIterator]() { yield* arr; }
   });
   const reportDb = {
     collection(name) {

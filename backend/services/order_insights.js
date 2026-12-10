@@ -282,15 +282,16 @@ function computeLiveUplift(allOrders, liveSessions = []) {
     const dKey = vnDateKey(o.orderedMs);
     const hr = vnHour(o.orderedMs);
     const inLiveSlot = liveSlotSet.has(`${dKey}|${hr}`);
-    const hasLiveTag = o.lines.some((l) => l.listingTag === 'live');
+    const count = o.orderCount ?? 1;
+    const hasLiveTag = o.hasLiveTag ?? o.lines.some((l) => l.listingTag === 'live');
     if (inLiveSlot) {
-      liveOrders += 1;
-      if (!o.isCancelled) liveActiveOrders += 1;
-      if (hasLiveTag) liveTagInLive += 1;
+      liveOrders += count;
+      if (!o.isCancelled) liveActiveOrders += count;
+      if (hasLiveTag) liveTagInLive += count;
     } else {
-      if (hasLiveTag) liveTagOutside += 1;
+      if (hasLiveTag) liveTagOutside += count;
       if (baselineDaySet.has(dKey) && liveHourSet.has(hr)) {
-        baselineOrders += 1;
+        baselineOrders += count;
       }
     }
   }
@@ -332,6 +333,15 @@ function activeOrdersOnly(transactions, cancellations) {
   const cancelledIds = new Set(cancellations.filter((d) => d.orderId != null && d.orderId !== '').map((d) => String(d.orderId)));
   return transactions.filter((d) => d.orderId == null || !cancelledIds.has(String(d.orderId)));
 }
+
+// Fields consumed by analyzeOrders and the cancellation model. Keep order exports
+// and unrelated source metadata out of the API process.
+const ORDER_REPORT_PROJECTION = {
+  _id: 0, orderId: 1, status: 1, orderType: 1, orderedAt: 1, shippedAt: 1,
+  amount: 1, shopVoucher: 1, region: 1, buyerKey: 1, returnStatus: 1,
+  cancelReason: 1, cancelGroup: 1, cancelledBy: 1, sku: 1, modelCode: 1,
+  productName: 1, listingTag: 1, quantity: 1, returnQty: 1, unitPrice: 1, lines: 1
+};
 
 function analyzeOrders({ transactions = [], cancellations = [], feedbacks = [], liveSessions = [], skipModel = false } = {}) {
   const cancelDocs = Array.isArray(cancellations) ? cancellations : [];
@@ -1003,7 +1013,33 @@ function computeSessionOrderUplift({ transactions = [], cancellations = [], sess
   return { hasOrderBook: true, ...computeLiveUplift(allOrders, [session]) };
 }
 
+// Session reports only need counts by hour, cancellation state and live tag.
+async function readSessionOrderUplift(db, session) {
+  const hours = new Map();
+  const cancelledIds = new Set();
+  const projection = { _id: 0, orderId: 1, orderedAt: 1, listingTag: 1, productName: 1, 'lines.listingTag': 1 };
+  for (const name of ['order_cancellations', 'transactions']) {
+    const isCancelled = name === 'order_cancellations';
+    const cursor = db.collection(name).find({}, { projection }).batchSize(512);
+    for await (const doc of cursor) {
+      const id = doc.orderId == null ? '' : String(doc.orderId);
+      if (id && !isCancelled && cancelledIds.has(id)) continue;
+      if (id && isCancelled) cancelledIds.add(id);
+      const orderedMs = doc.orderedAt ? Math.floor(+new Date(doc.orderedAt) / HOUR_MS) * HOUR_MS : NaN;
+      const hasLiveTag = linesOfOrder(doc).some((l) => l.listingTag === 'live');
+      const key = `${orderedMs}|${isCancelled}|${hasLiveTag}`;
+      const group = hours.get(key);
+      if (group) group.orderCount += 1;
+      else hours.set(key, { orderedMs, isCancelled, hasLiveTag, orderCount: 1 });
+    }
+  }
+  if (!hours.size) return null;
+  return { hasOrderBook: true, ...computeLiveUplift([...hours.values()], [session]) };
+}
+
 module.exports = {
+  ORDER_REPORT_PROJECTION,
+  readSessionOrderUplift,
   CANCEL_GROUP_META,
   CANCEL_GROUP_ORDER,
   wilsonCI,

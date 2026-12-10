@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-19T16:26:04.315Z",
+  "generatedAt": "2026-11-24T11:55:54.310Z",
   "dataset": {
     "aspectSamples": 80,
     "trustSamples": 19,
@@ -21,9 +21,9 @@
   },
   "leakageAudit": {
     "clean": true,
-    "totalKeywords": 195,
-    "firedOnDev": 47,
-    "firedOnTest": 3,
+    "totalKeywords": 186,
+    "firedOnDev": 50,
+    "firedOnTest": 4,
     "leaked": [],
     "leakedCount": 0,
     "verdict": "Không phát hiện rò rỉ: mọi từ khóa khớp trên tập kiểm tra đều đã được chứng minh bởi tập phát triển."
@@ -35,14 +35,14 @@
       "role": "Nền cơ sở thấp nhất",
       "available": true,
       "canDetectAspect": true,
-      "categoryMacroF1": 0.1611,
-      "causeMacroF1": 0.1164,
+      "categoryMacroF1": 0.198,
+      "causeMacroF1": 0.1502,
       "sentimentMacroF1": 0.4387,
-      "categoryAccuracy": 0.3333,
+      "categoryAccuracy": 0.3542,
       "categoryAccuracyCI": {
-        "point": 0.3333,
-        "low": 0.2168,
-        "high": 0.4746,
+        "point": 0.3542,
+        "low": 0.2343,
+        "high": 0.4956,
         "total": 48
       },
       "detail": {
@@ -67,13 +67,13 @@
               "fn": 5
             },
             "CustomerService": {
-              "precision": 0,
-              "recall": 0,
-              "f1": 0,
+              "precision": 1,
+              "recall": 0.1429,
+              "f1": 0.25,
               "support": 7,
-              "tp": 0,
+              "tp": 1,
               "fp": 0,
-              "fn": 7
+              "fn": 6
             },
             "Payment": {
               "precision": 0,
@@ -112,22 +112,22 @@
               "fn": 0
             },
             "NONE": {
-              "precision": 0.2727,
+              "precision": 0.2791,
               "recall": 1,
-              "f1": 0.4286,
+              "f1": 0.4364,
               "support": 12,
               "tp": 12,
-              "fp": 32,
+              "fp": 31,
               "fn": 0
             }
           },
-          "macroPrecision": 0.3247,
-          "macroRecall": 0.2083,
-          "macroF1": 0.1611,
-          "microPrecision": 0.3333,
-          "microRecall": 0.3333,
-          "microF1": 0.3333,
-          "accuracy": 0.3333,
+          "macroPrecision": 0.4684,
+          "macroRecall": 0.2287,
+          "macroF1": 0.198,
+          "microPrecision": 0.3542,
+          "microRecall": 0.3542,
+          "microF1": 0.3542,
+          "accuracy": 0.3542,
           "sampleSize": 48,
           "labelsEvaluated": 7
         },
@@ -215,13 +215,13 @@
               "fn": 2
             },
             "BadAttitude": {
-              "precision": 0,
-              "recall": 0,
-              "f1": 0,
+              "precision": 1,
+              "recall": 0.5,
+              "f1": 0.6667,
               "support": 2,
-              "tp": 0,
+              "tp": 1,
               "fp": 0,
-              "fn": 2
+              "fn": 1
             },
             "WrongInformation": {
               "precision": 0,
@@ -305,22 +305,22 @@
               "fn": 1
             },
             "NONE": {
-              "precision": 0.2727,
+              "precision": 0.2791,
               "recall": 1,
-              "f1": 0.4286,
+              "f1": 0.4364,
               "support": 12,
               "tp": 12,
-              "fp": 32,
+              "fp": 31,
               "fn": 0
             }
           },
-          "macroPrecision": 0.1386,
-          "macroRecall": 0.1333,
-          "macroF1": 0.1164,
-          "microPrecision": 0.3125,
-          "microRecall": 0.3125,
-          "microF1": 0.3125,
-          "accuracy": 0.3125,
+          "macroPrecision": 0.189,
+          "macroRecall": 0.1583,
+          "macroF1": 0.1502,
+          "microPrecision": 0.3333,
+          "microRecall": 0.3333,
+          "microF1": 0.3333,
+          "accuracy": 0.3333,
           "sampleSize": 48,
           "labelsEvaluated": 20
         },
@@ -365,9 +365,9 @@
           "labelsEvaluated": 3
         },
         "categoryAccuracyCI": {
-          "point": 0.3333,
-          "low": 0.2168,
-          "high": 0.4746,
+          "point": 0.3542,
+          "low": 0.2343,
+          "high": 0.4956,
           "total": 48
         },
         "confusion": {
@@ -405,12 +405,12 @@
             [
               0,
               0,
+              1,
               0,
               0,
               0,
               0,
-              0,
-              7
+              6
             ],
             [
               0,
@@ -467,7 +467,7 @@
       },
       "devCategoryMacroF1": 0.9731,
       "errors": {
-        "total": 32,
+        "total": 31,
         "samples": [
           {
             "text": "Dự kiến 3 ngày mà thực tế mất gần 2 tuần mới tới tay",
@@ -558,8 +558,8 @@
       "excludingSeenSarcasm": {
         "excluded": 2,
         "n": 46,
-        "categoryMacroF1": 0.1496,
-        "causeMacroF1": 0.0968,
+        "categoryMacroF1": 0.1865,
+        "causeMacroF1": 0.1306,
         "sentimentMacroF1": 0.4515
       }
     },
@@ -1108,912 +1108,31 @@
       "id": "M",
       "name": "ViSoBERT tinh chỉnh cho ABSA + phân loại phân cấp",
       "role": "Mô hình đề xuất",
-      "available": true,
-      "canDetectAspect": true,
-      "categoryMacroF1": 0.859,
-      "causeMacroF1": 0.6163,
-      "sentimentMacroF1": 0.5135,
-      "categoryAccuracy": 0.875,
-      "categoryAccuracyCI": {
-        "point": 0.875,
-        "low": 0.753,
-        "high": 0.9414,
-        "total": 48
-      },
-      "detail": {
-        "category": {
-          "perClass": {
-            "Delivery": {
-              "precision": 0.8571,
-              "recall": 1,
-              "f1": 0.9231,
-              "support": 12,
-              "tp": 12,
-              "fp": 2,
-              "fn": 0
-            },
-            "ProductQuality": {
-              "precision": 0.7778,
-              "recall": 0.875,
-              "f1": 0.8235,
-              "support": 8,
-              "tp": 7,
-              "fp": 2,
-              "fn": 1
-            },
-            "CustomerService": {
-              "precision": 1,
-              "recall": 0.7143,
-              "f1": 0.8333,
-              "support": 7,
-              "tp": 5,
-              "fp": 0,
-              "fn": 2
-            },
-            "Payment": {
-              "precision": 1,
-              "recall": 1,
-              "f1": 1,
-              "support": 3,
-              "tp": 3,
-              "fp": 0,
-              "fn": 0
-            },
-            "TechnicalApp": {
-              "precision": 0.75,
-              "recall": 1,
-              "f1": 0.8571,
-              "support": 3,
-              "tp": 3,
-              "fp": 1,
-              "fn": 0
-            },
-            "ReturnRefund": {
-              "precision": 0.6667,
-              "recall": 0.6667,
-              "f1": 0.6667,
-              "support": 3,
-              "tp": 2,
-              "fp": 1,
-              "fn": 1
-            },
-            "PricePromotion": {
-              "precision": 0,
-              "recall": 0,
-              "f1": 0,
-              "support": 0,
-              "tp": 0,
-              "fp": 0,
-              "fn": 0
-            },
-            "NONE": {
-              "precision": 1,
-              "recall": 0.8333,
-              "f1": 0.9091,
-              "support": 12,
-              "tp": 10,
-              "fp": 0,
-              "fn": 2
-            }
-          },
-          "macroPrecision": 0.8645,
-          "macroRecall": 0.8699,
-          "macroF1": 0.859,
-          "microPrecision": 0.875,
-          "microRecall": 0.875,
-          "microF1": 0.875,
-          "accuracy": 0.875,
-          "sampleSize": 48,
-          "labelsEvaluated": 7
-        },
-        "cause": {
-          "perClass": {
-            "LateDelivery": {
-              "precision": 0.7143,
-              "recall": 1,
-              "f1": 0.8333,
-              "support": 5,
-              "tp": 5,
-              "fp": 2,
-              "fn": 0
-            },
-            "DamagedInTransit": {
-              "precision": 0.6,
-              "recall": 1,
-              "f1": 0.75,
-              "support": 3,
-              "tp": 3,
-              "fp": 2,
-              "fn": 0
-            },
-            "LostPackage": {
-              "precision": 1,
-              "recall": 0.5,
-              "f1": 0.6667,
-              "support": 2,
-              "tp": 1,
-              "fp": 0,
-              "fn": 1
-            },
-            "CourierAttitude": {
-              "precision": 1,
-              "recall": 0.5,
-              "f1": 0.6667,
-              "support": 2,
-              "tp": 1,
-              "fp": 0,
-              "fn": 1
-            },
-            "TechnicalDefect": {
-              "precision": 0.4,
-              "recall": 0.6667,
-              "f1": 0.5,
-              "support": 3,
-              "tp": 2,
-              "fp": 3,
-              "fn": 1
-            },
-            "NotAsDescribed": {
-              "precision": 0.5,
-              "recall": 0.5,
-              "f1": 0.5,
-              "support": 2,
-              "tp": 1,
-              "fp": 1,
-              "fn": 1
-            },
-            "MissingAccessory": {
-              "precision": 0,
-              "recall": 0,
-              "f1": 0,
-              "support": 1,
-              "tp": 0,
-              "fp": 0,
-              "fn": 1
-            },
-            "SuspectedCounterfeit": {
-              "precision": 1,
-              "recall": 1,
-              "f1": 1,
-              "support": 2,
-              "tp": 2,
-              "fp": 0,
-              "fn": 0
-            },
-            "SlowResponse": {
-              "precision": 0.5,
-              "recall": 0.5,
-              "f1": 0.5,
-              "support": 2,
-              "tp": 1,
-              "fp": 1,
-              "fn": 1
-            },
-            "BadAttitude": {
-              "precision": 1,
-              "recall": 1,
-              "f1": 1,
-              "support": 2,
-              "tp": 2,
-              "fp": 0,
-              "fn": 0
-            },
-            "WrongInformation": {
-              "precision": 0,
-              "recall": 0,
-              "f1": 0,
-              "support": 1,
-              "tp": 0,
-              "fp": 0,
-              "fn": 1
-            },
-            "UnresolvedCase": {
-              "precision": 1,
-              "recall": 0.5,
-              "f1": 0.6667,
-              "support": 2,
-              "tp": 1,
-              "fp": 0,
-              "fn": 1
-            },
-            "DoubleCharge": {
-              "precision": 1,
-              "recall": 0.5,
-              "f1": 0.6667,
-              "support": 2,
-              "tp": 1,
-              "fp": 0,
-              "fn": 1
-            },
-            "WrongPromotion": {
-              "precision": 1,
-              "recall": 1,
-              "f1": 1,
-              "support": 1,
-              "tp": 1,
-              "fp": 0,
-              "fn": 0
-            },
-            "AppSlowOrCrash": {
-              "precision": 1,
-              "recall": 1,
-              "f1": 1,
-              "support": 2,
-              "tp": 2,
-              "fp": 0,
-              "fn": 0
-            },
-            "LoginError": {
-              "precision": 1,
-              "recall": 1,
-              "f1": 1,
-              "support": 1,
-              "tp": 1,
-              "fp": 0,
-              "fn": 0
-            },
-            "SlowRefund": {
-              "precision": 0.5,
-              "recall": 1,
-              "f1": 0.6667,
-              "support": 1,
-              "tp": 1,
-              "fp": 1,
-              "fn": 0
-            },
-            "ReturnRejected": {
-              "precision": 0,
-              "recall": 0,
-              "f1": 0,
-              "support": 1,
-              "tp": 0,
-              "fp": 1,
-              "fn": 1
-            },
-            "ComplexProcess": {
-              "precision": 0,
-              "recall": 0,
-              "f1": 0,
-              "support": 1,
-              "tp": 0,
-              "fp": 0,
-              "fn": 1
-            },
-            "NONE": {
-              "precision": 1,
-              "recall": 0.8333,
-              "f1": 0.9091,
-              "support": 12,
-              "tp": 10,
-              "fp": 0,
-              "fn": 2
-            },
-            "DisplayError": {
-              "precision": 0,
-              "recall": 0,
-              "f1": 0,
-              "support": 0,
-              "tp": 0,
-              "fp": 1,
-              "fn": 0
-            },
-            "GatewayError": {
-              "precision": 0,
-              "recall": 0,
-              "f1": 0,
-              "support": 0,
-              "tp": 0,
-              "fp": 1,
-              "fn": 0
-            }
-          },
-          "macroPrecision": 0.6607,
-          "macroRecall": 0.625,
-          "macroF1": 0.6163,
-          "microPrecision": 0.7292,
-          "microRecall": 0.7292,
-          "microF1": 0.7292,
-          "accuracy": 0.7292,
-          "sampleSize": 48,
-          "labelsEvaluated": 20
-        },
-        "sentiment": {
-          "perClass": {
-            "Positive": {
-              "precision": 0.6667,
-              "recall": 0.5714,
-              "f1": 0.6154,
-              "support": 7,
-              "tp": 4,
-              "fp": 2,
-              "fn": 3
-            },
-            "Negative": {
-              "precision": 0.881,
-              "recall": 0.9737,
-              "f1": 0.925,
-              "support": 38,
-              "tp": 37,
-              "fp": 5,
-              "fn": 1
-            },
-            "Neutral": {
-              "precision": 0,
-              "recall": 0,
-              "f1": 0,
-              "support": 3,
-              "tp": 0,
-              "fp": 0,
-              "fn": 3
-            }
-          },
-          "macroPrecision": 0.5159,
-          "macroRecall": 0.515,
-          "macroF1": 0.5135,
-          "microPrecision": 0.8542,
-          "microRecall": 0.8542,
-          "microF1": 0.8542,
-          "accuracy": 0.8542,
-          "sampleSize": 48,
-          "labelsEvaluated": 3
-        },
-        "categoryAccuracyCI": {
-          "point": 0.875,
-          "low": 0.753,
-          "high": 0.9414,
-          "total": 48
-        },
-        "confusion": {
-          "labels": [
-            "Delivery",
-            "ProductQuality",
-            "CustomerService",
-            "Payment",
-            "TechnicalApp",
-            "ReturnRefund",
-            "PricePromotion",
-            "NONE"
-          ],
-          "matrix": [
-            [
-              12,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0
-            ],
-            [
-              0,
-              7,
-              0,
-              0,
-              1,
-              0,
-              0,
-              0
-            ],
-            [
-              0,
-              2,
-              5,
-              0,
-              0,
-              0,
-              0,
-              0
-            ],
-            [
-              0,
-              0,
-              0,
-              3,
-              0,
-              0,
-              0,
-              0
-            ],
-            [
-              0,
-              0,
-              0,
-              0,
-              3,
-              0,
-              0,
-              0
-            ],
-            [
-              1,
-              0,
-              0,
-              0,
-              0,
-              2,
-              0,
-              0
-            ],
-            [
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0
-            ],
-            [
-              1,
-              0,
-              0,
-              0,
-              0,
-              1,
-              0,
-              10
-            ]
-          ]
-        }
-      },
-      "devCategoryMacroF1": 0.6844,
-      "errors": {
-        "total": 6,
-        "samples": [
-          {
-            "text": "Nút bấm bị liệt một bên ngay từ lúc mở seal",
-            "goldCategory": "Chất lượng sản phẩm",
-            "predCategory": "Kỹ thuật / Ứng dụng",
-            "goldSentiment": "Negative",
-            "predSentiment": "Negative"
-          },
-          {
-            "text": "Bấm tổng đài chờ hai mươi phút rồi tự động ngắt máy",
-            "goldCategory": "Dịch vụ khách hàng",
-            "predCategory": "Chất lượng sản phẩm",
-            "goldSentiment": "Negative",
-            "predSentiment": "Negative"
-          },
-          {
-            "text": "Nhân viên khẳng định máy dùng được sim hai, thực tế thì không",
-            "goldCategory": "Dịch vụ khách hàng",
-            "predCategory": "Chất lượng sản phẩm",
-            "goldSentiment": "Negative",
-            "predSentiment": "Negative"
-          },
-          {
-            "text": "Shop viện đủ lý do để không nhận lại hàng dù còn nguyên seal",
-            "goldCategory": "Đổi trả & Hoàn tiền",
-            "predCategory": "Giao hàng",
-            "goldSentiment": "Negative",
-            "predSentiment": "Negative"
-          },
-          {
-            "text": "Shop hỗ trợ đổi size rất nhanh, không phải chờ lâu",
-            "goldCategory": "Không phải khiếu nại",
-            "predCategory": "Đổi trả & Hoàn tiền",
-            "goldSentiment": "Positive",
-            "predSentiment": "Negative"
-          },
-          {
-            "text": "Lo là giao chậm mà hóa ra nhanh không tưởng",
-            "goldCategory": "Không phải khiếu nại",
-            "predCategory": "Giao hàng",
-            "goldSentiment": "Positive",
-            "predSentiment": "Negative"
-          }
-        ]
-      },
-      "checkpoint": {
-        "model": "ViSoBERT đa nhiệm (sentiment + category + cause + spam)",
-        "inputMode": "masked",
-        "trainedTasks": {
-          "sentiment": true,
-          "category": true,
-          "cause": true,
-          "spam": true
-        },
-        "trainCounts": {
-          "sentiment": 11358,
-          "spam": 7595,
-          "category": 7595,
-          "cause": 7595
-        },
-        "bestEpoch": 2,
-        "devReport": {
-          "sentiment": {
-            "macroF1": 0.9461,
-            "n": 32
-          },
-          "category": {
-            "macroF1": 0.6844,
-            "n": 32
-          },
-          "categoryMulti": {
-            "microF1": 0.7037,
-            "goldLabels": 26,
-            "predLabels": 28
-          },
-          "cause": {
-            "macroF1": 0.5044,
-            "n": 32
-          }
-        },
-        "leakageGuard": true,
-        "excludedTestSha256": "4b9f1fc3c50af1e8f2e5546bb83edc9b004d1d3fb14e787697eaa90d9921a1e1",
-        "testOverlapRemoved": 0,
-        "trainedAt": "2026-09-16T13:16:39.915344+00:00",
-        "dataManifests": {
-          "visfd_train.jsonl": {
-            "labelProvenance": "UIT-ViSFD: nhãn cảm xúc do người gán; chỉ giữ câu mọi khía cạnh cùng cực tính",
-            "total": 4063
-          },
-          "domain_train.jsonl": {
-            "labelProvenance": "Nhãn theo cấu trúc sinh từ khung câu data/corpus.js, một phần câu do LLM diễn đạt lại; KHÔNG phải nhãn người gán trên phản hồi thật.",
-            "total": 7595,
-            "leakageGuard": {
-              "jaccardThreshold": 0.4,
-              "goldSentencesCompared": 99,
-              "templatesTotal": 133,
-              "templatesDropped": 66,
-              "generatedSentencesDropped": 42,
-              "llmSawGoldSentences": false,
-              "limitation": "Chỉ lọc trùng mặt chữ; không loại trừ được trùng ý nghĩa ngẫu nhiên."
-            },
-            "paraphrase": {
-              "enabled": true,
-              "model": "openai/gpt-oss-120b",
-              "called": 0,
-              "fromCache": 67,
-              "failed": 0
-            }
-          }
-        },
-        "hyperparameters": {
-          "epochs": 3,
-          "batch_size": 16,
-          "lr": 0.00002,
-          "head_lr": 0.001,
-          "max_len": 96,
-          "warmup": 0.1,
-          "seed": 42,
-          "max_steps": 0
-        }
-      },
-      "devNote": "Tập phát triển đã được dùng để chọn epoch khi tinh chỉnh",
-      "excludingSeenSarcasm": {
-        "excluded": 2,
-        "n": 46,
-        "categoryMacroF1": 0.8547,
-        "causeMacroF1": 0.6063,
-        "sentimentMacroF1": 0.5339
-      }
+      "available": false,
+      "reason": "Máy chủ này chưa được nối với dịch vụ mô hình ViSoBERT.",
+      "nextSteps": [
+        "Chạy npm run nlp:prepare để sinh nhãn và tập chuẩn đã tiền xử lý",
+        "Chuẩn bị tập huấn luyện: UIT-ViSFD (cảm xúc) + tập tự gán nhãn theo taxonomy 7 danh mục x 27 nguyên nhân",
+        "Tinh chỉnh ViSoBERT bằng nlp_service/train.py",
+        "Khởi động nlp_service/service.py rồi chạy lại npm run eval"
+      ]
     }
   ],
   "headToHead": {
-    "available": true,
-    "total": 48,
-    "bothCorrect": 14,
-    "onlyModelCorrect": [
-      {
-        "text": "Dự kiến 3 ngày mà thực tế mất gần 2 tuần mới tới tay",
-        "gold": "Giao hàng → Giao chậm",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Giao hàng → Giao chậm",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Mua quà sinh nhật mà tới nơi thì tiệc tan lâu rồi",
-        "gold": "Giao hàng → Giao chậm",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Giao hàng → Giao chậm",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "giao lâu ghê lun mn ơi, đợi mòn mỏi",
-        "gold": "Giao hàng → Giao chậm",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Giao hàng → Giao chậm",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Ly thủy tinh vỡ tan trong kiện, bọc mỗi lớp giấy mỏng dính",
-        "gold": "Giao hàng → Hư hỏng khi vận chuyển",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Giao hàng → Hư hỏng khi vận chuyển",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Hệ thống báo đã giao thành công nhưng tôi có nhận được gì đâu",
-        "gold": "Giao hàng → Thất lạc",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Giao hàng → Thất lạc",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Kiện hàng biến mất ở kho trung chuyển, tra mãi không ra",
-        "gold": "Giao hàng → Thất lạc",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Giao hàng → Giao chậm",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Anh giao hàng quăng gói đồ trước cổng rồi phóng đi luôn",
-        "gold": "Giao hàng → Thái độ nhân viên giao hàng",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Giao hàng → Hư hỏng khi vận chuyển",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Bạn giao hàng nói năng trống không, gọi mà cứ như quát vào mặt",
-        "gold": "Giao hàng → Thái độ nhân viên giao hàng",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Giao hàng → Thái độ nhân viên giao hàng",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Xài được đúng ba hôm là màn hình tối thui không lên nữa",
-        "gold": "Chất lượng sản phẩm → Lỗi kỹ thuật",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Chất lượng sản phẩm → Lỗi kỹ thuật",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Trên hình thì xanh ngọc mà nhận về thành xanh lá đậm",
-        "gold": "Chất lượng sản phẩm → Không đúng mô tả",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Chất lượng sản phẩm → Không đúng mô tả",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Tem mác in lem nhem, nghi là đồ dựng chứ không phải chính hãng",
-        "gold": "Chất lượng sản phẩm → Nghi ngờ hàng giả",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Chất lượng sản phẩm → Nghi ngờ hàng giả",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "So với cái mua ở cửa hàng chính thức thì cái này khác hẳn, chắc đồ nhái",
-        "gold": "Chất lượng sản phẩm → Nghi ngờ hàng giả",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Chất lượng sản phẩm → Nghi ngờ hàng giả",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Nhắn cho shop ba ngày rồi mà vẫn im lặng không một dòng",
-        "gold": "Dịch vụ khách hàng → Phản hồi chậm",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Dịch vụ khách hàng → Phản hồi chậm",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Bạn nhân viên trả lời cộc lốc như đang bị làm phiền",
-        "gold": "Dịch vụ khách hàng → Thái độ phục vụ",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Dịch vụ khách hàng → Thái độ phục vụ",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Bên này đẩy sang bên kia, cuối cùng chẳng ai đứng ra xử lý",
-        "gold": "Dịch vụ khách hàng → Không giải quyết dứt điểm",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Dịch vụ khách hàng → Không giải quyết dứt điểm",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Hứa tuần sau trả lời, ba tuần rồi vẫn treo đó",
-        "gold": "Dịch vụ khách hàng → Không giải quyết dứt điểm",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Dịch vụ khách hàng → Phản hồi chậm",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Tài khoản bị trừ tới hai lần cho cùng một đơn",
-        "gold": "Thanh toán → Trừ tiền hai lần",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Thanh toán → Trừ tiền hai lần",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Ngân hàng báo hai giao dịch giống hệt nhau cách nhau một phút",
-        "gold": "Thanh toán → Trừ tiền hai lần",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Thanh toán → Lỗi cổng thanh toán",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Nhập mã giảm giá còn hạn mà hệ thống báo không hợp lệ",
-        "gold": "Thanh toán → Sai khuyến mãi",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Thanh toán → Sai khuyến mãi",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Mở ứng dụng lên là quay vòng vòng rồi thoát ra ngoài",
-        "gold": "Kỹ thuật / Ứng dụng → Ứng dụng chậm hoặc treo",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Kỹ thuật / Ứng dụng → Ứng dụng chậm hoặc treo",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Lướt vài màn hình là ứng dụng đứng hình phải tắt đi bật lại",
-        "gold": "Kỹ thuật / Ứng dụng → Ứng dụng chậm hoặc treo",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Kỹ thuật / Ứng dụng → Ứng dụng chậm hoặc treo",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Nhập đúng mật khẩu mà cứ báo sai, vào tài khoản không nổi",
-        "gold": "Kỹ thuật / Ứng dụng → Lỗi đăng nhập",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Kỹ thuật / Ứng dụng → Lỗi đăng nhập",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Gửi trả hàng từ đầu tháng, giờ cuối tháng tiền vẫn chưa về",
-        "gold": "Đổi trả & Hoàn tiền → Hoàn tiền chậm",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Đổi trả & Hoàn tiền → Hoàn tiền chậm",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Muốn đổi cái áo mà phải qua năm bước, nản luôn",
-        "gold": "Đổi trả & Hoàn tiền → Quy trình phức tạp",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Đổi trả & Hoàn tiền → Hoàn tiền chậm",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "Giao hàng thần tốc ghê, có mỗi mười ngày thôi mà",
-        "gold": "Giao hàng → Giao chậm",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Giao hàng → Giao chậm",
-        "modelSentiment": "Positive",
-        "modelCorrect": true
-      },
-      {
-        "text": "Giá hợp lý, đóng gói tốt, mỗi tội nhân viên trả lời hơi khó chịu",
-        "gold": "Dịch vụ khách hàng → Thái độ phục vụ",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Dịch vụ khách hàng → Thái độ phục vụ",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "sp ok nhma giao lâu qá, ship gì mà cả tuần lận",
-        "gold": "Giao hàng → Giao chậm",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Giao hàng → Giao chậm",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      },
-      {
-        "text": "hàng về mà bể nát hết trơn, xu cà na thật sự",
-        "gold": "Giao hàng → Hư hỏng khi vận chuyển",
-        "goldSentiment": "Negative",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": false,
-        "model": "Giao hàng → Hư hỏng khi vận chuyển",
-        "modelSentiment": "Negative",
-        "modelCorrect": true
-      }
-    ],
-    "onlyRulesCorrect": [
-      {
-        "text": "Shop hỗ trợ đổi size rất nhanh, không phải chờ lâu",
-        "gold": "Không phải khiếu nại",
-        "goldSentiment": "Positive",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": true,
-        "model": "Đổi trả & Hoàn tiền → Từ chối đổi trả",
-        "modelSentiment": "Negative",
-        "modelCorrect": false
-      },
-      {
-        "text": "Lo là giao chậm mà hóa ra nhanh không tưởng",
-        "gold": "Không phải khiếu nại",
-        "goldSentiment": "Positive",
-        "rules": "Không phải khiếu nại",
-        "rulesCorrect": true,
-        "model": "Giao hàng → Giao chậm",
-        "modelSentiment": "Negative",
-        "modelCorrect": false
-      }
-    ],
-    "bothWrong": 4,
-    "note": "So khớp ở mức danh mục (Level 1) trên tập kiểm tra giữ riêng"
+    "available": false,
+    "reason": "Cần cả B1 và M có dự đoán trên tập kiểm tra"
   },
   "trustLayer": {
     "report": {
       "perClass": {
         "spam": {
           "precision": 1,
-          "recall": 1,
-          "f1": 1,
+          "recall": 0.5,
+          "f1": 0.6667,
           "support": 8,
-          "tp": 8,
+          "tp": 4,
           "fp": 0,
-          "fn": 0
+          "fn": 4
         },
         "inauthentic": {
           "precision": 1,
@@ -2030,30 +1149,30 @@
       "perClass": {
         "spam": {
           "precision": 1,
-          "recall": 1,
-          "f1": 1,
+          "recall": 0.5,
+          "f1": 0.6667,
           "support": 8,
-          "tp": 8,
+          "tp": 4,
           "fp": 0,
-          "fn": 0
+          "fn": 4
         },
         "not_spam": {
-          "precision": 1,
+          "precision": 0.7333,
           "recall": 1,
-          "f1": 1,
+          "f1": 0.8462,
           "support": 11,
           "tp": 11,
-          "fp": 0,
+          "fp": 4,
           "fn": 0
         }
       },
-      "macroPrecision": 1,
-      "macroRecall": 1,
-      "macroF1": 1,
-      "microPrecision": 1,
-      "microRecall": 1,
-      "microF1": 1,
-      "accuracy": 1,
+      "macroPrecision": 0.8667,
+      "macroRecall": 0.75,
+      "macroF1": 0.7564,
+      "microPrecision": 0.7895,
+      "microRecall": 0.7895,
+      "microF1": 0.7895,
+      "accuracy": 0.7895,
       "sampleSize": 19,
       "labelsEvaluated": 2
     },
@@ -2097,8 +1216,8 @@
       ],
       "matrix": [
         [
-          8,
-          0
+          4,
+          4
         ],
         [
           0,
@@ -2126,9 +1245,9 @@
     },
     "trustLayer": {
       "description": "Tắt Trust Layer: mọi phản hồi được đếm đủ 1 điểm",
-      "datasetSize": 1807,
-      "alertsWithTrustLayer": 8,
-      "alertsWithoutTrustLayer": 6,
+      "datasetSize": 1743,
+      "alertsWithTrustLayer": 5,
+      "alertsWithoutTrustLayer": 5,
       "phantomAlerts": 1,
       "phantomExamples": [
         {
@@ -2137,39 +1256,43 @@
           "severity": "High"
         }
       ],
-      "wcrWithTrustLayer": "4,35%",
-      "wcrWithoutTrustLayer": "10,96%",
-      "excludedFeedbacks": 165,
+      "wcrWithTrustLayer": "3,74%",
+      "wcrWithoutTrustLayer": "8,77%",
+      "excludedFeedbacks": 117,
       "funnel": {
-        "rawCollected": 1807,
+        "rawCollected": 1743,
         "spamRemoved": {
-          "count": 96,
-          "pct": 5.3
+          "count": 48,
+          "pct": 2.8
         },
         "inauthenticFlagged": {
           "count": 69,
-          "pct": 3.8,
-          "duplicateClusters": 7
+          "pct": 4,
+          "duplicateClusters": 5
         },
         "pendingReview": {
-          "count": 2,
-          "pct": 0.1
+          "count": 0,
+          "pct": 0
         },
-        "validForAnalysis": 1640,
-        "effectiveWeight": 804.47,
+        "validForAnalysis": 1626,
+        "lowInformation": {
+          "count": 48,
+          "pct": 2.8
+        },
+        "effectiveWeight": 835.44,
         "channelCoverage": {
-          "covered": 5,
-          "expected": 5
+          "covered": 6,
+          "expected": 6
         },
-        "reconciliationRate": 48.8,
+        "reconciliationRate": 59.7,
         "medianAgeDays": 14.5,
         "ingestionLagMinutes": 0,
-        "dataHealthScore": 86,
+        "dataHealthScore": 89,
         "components": {
-          "passRate": 90.9,
+          "passRate": 93.3,
           "channelCoverage": 100,
           "freshness": 100,
-          "reconciliation": 48.8
+          "reconciliation": 59.7
         }
       }
     }

@@ -1883,7 +1883,12 @@ router.post('/import/feedbacks', importLimit, wrap(async (req, res) => {
   const keyOf = (r) => dedupKey({ source: r.source, productName: r.productName || 'Sản phẩm chưa ghi tên', author: r.author, customerId: r.customerId, importRef: r.importRef, collectedVia: 'import', timestamp: r.timestamp, originalText: normalizer.maskPII(r.rawText).text });
   const keys = raw.map(keyOf);
   const seen = new Set((await req.db.collection('feedbacks').find({ dedupKey: { $in: keys } }, { projection: { dedupKey: 1 } }).toArray()).map((d) => d.dedupKey));
-  const fresh = raw.filter((r, i) => !seen.has(keys[i]));
+  const fresh = raw.filter((r, i) => {
+    if (seen.has(keys[i])) return false;
+    seen.add(keys[i]);
+    return true;
+  });
+  const alreadySeen = raw.length - fresh.length;
   if (!fresh.length) {
     const syncAt = new Date();
     await req.db.collection('meta').updateOne({ _id: 'last_import' }, { $set: { at: syncAt, kind: 'feedbacks', source: fileSource } }, { upsert: true });
@@ -1915,7 +1920,7 @@ router.post('/import/feedbacks', importLimit, wrap(async (req, res) => {
   }
   res.json({
     inserted,
-    duplicates: duplicates + seen.size,
+    duplicates: duplicates + alreadySeen,
     skipped,
     labelledBy: [...new Set(docs.map((d) => d.labelledBy).filter(Boolean))],
     negatives: docs.filter((d) => d.sentiment === 'Negative').length,
@@ -2061,45 +2066,19 @@ router.post('/import/orders', importLimit, billing.requireFeature('orders_import
   let updated = 0;
   let cancelledSaved = 0;
 
-  if (docs.length > 0) {
-    await req.db.collection('transactions').createIndex({ orderId: 1 }, { unique: true }).catch(() => {});
-    const out = await req.db.collection('transactions').bulkWrite(docs.map((d) => ({
-      updateOne: {
-        filter: { orderId: d.orderId },
-        update: {
-          $set: { ...Object.fromEntries(Object.entries(d).filter(([, v]) => v != null)), importedAt: now },
-          $setOnInsert: { collectedVia: 'import' }
-        },
-        upsert: true
-      }
-    })), { ordered: false });
-    upserted = out.upsertedCount;
-    updated = out.modifiedCount;
+  const { upsertOrderBatch } = require('../services/order_import');
+  try {
+    const active = await upsertOrderBatch(req.db.collection('transactions'), docs, now);
+    upserted = active.inserted;
+    updated = active.modified;
+    await upsertOrderBatch(req.db.collection('order_cancellations'), cancelDocs, now);
+    cancelledSaved = cancelDocs.length;
+    await req.db.collection('meta').updateOne({ _id: 'last_import' }, { $set: { at: now, kind: 'orders', source: channel } }, { upsert: true });
+  } finally {
+    // An unordered batch may already have written records before reporting an error.
+    orderInsightsMemo.delete(req.db.databaseName);
+    invalidate(req.db);
   }
-
-  if (cancelDocs.length > 0) {
-    const cancelCol = req.db.collection('order_cancellations');
-    await Promise.allSettled([
-      cancelCol.createIndex({ orderId: 1 }, { unique: true }),
-      cancelCol.createIndex({ orderedAt: 1 }),
-      cancelCol.createIndex({ modelCode: 1 })
-    ]);
-    const outCancel = await cancelCol.bulkWrite(cancelDocs.map((d) => ({
-      updateOne: {
-        filter: { orderId: d.orderId },
-        update: {
-          $set: { ...Object.fromEntries(Object.entries(d).filter(([, v]) => v != null)), importedAt: now },
-          $setOnInsert: { collectedVia: 'import' }
-        },
-        upsert: true
-      }
-    })), { ordered: false });
-    cancelledSaved = (outCancel.upsertedCount || 0) + (outCancel.modifiedCount || 0) || cancelDocs.length;
-  }
-
-  await req.db.collection('meta').updateOne({ _id: 'last_import' }, { $set: { at: now, kind: 'orders', source: channel } }, { upsert: true });
-  orderInsightsMemo.delete(req.db.databaseName);
-  invalidate(req.db);
   res.json({
     upserted,
     updated,
@@ -2124,27 +2103,30 @@ router.get('/orders/insights', wrap(async (req, res) => {
   }
 
   // Kho mô phỏng có 60 nghìn giao dịch giả lập không phải đơn sàn nạp file: chỉ tính trên đơn nạp file hoặc kho có đơn hủy
-  const isDemo = req.workspace === 'demo';
-  const txnFilter = isDemo ? { collectedVia: 'import' } : {};
-  const [txns, cancellations, liveSessions] = await Promise.all([
-    req.db.collection('transactions').find(txnFilter, { projection: { _id: 0 } }).batchSize(5000).toArray(),
-    req.db.collection('order_cancellations').find({}, { projection: { _id: 0 } }).batchSize(5000).toArray(),
-    req.db.collection('live_sessions')
-      .find({ platform: { $ne: 'simulator' }, simulated: { $ne: true } }, { projection: { _id: 1, platform: 1, startedAt: 1, endedAt: 1, lastActiveAt: 1 } })
-      .limit(100)
-      .toArray()
-      .catch(() => [])
-  ]);
+  const body = await require('../services/order_report_jobs').runOrderReport('report|' + memoKey, async () => {
+    const isDemo = req.workspace === 'demo';
+    const txnFilter = isDemo ? { collectedVia: 'import' } : {};
+    const [txns, cancellations, liveSessions] = await Promise.all([
+      req.db.collection('transactions').find(txnFilter, { projection: orderInsights.ORDER_REPORT_PROJECTION }).batchSize(512).toArray(),
+      req.db.collection('order_cancellations').find({}, { projection: orderInsights.ORDER_REPORT_PROJECTION }).batchSize(512).toArray(),
+      req.db.collection('live_sessions')
+        .find({ platform: { $ne: 'simulator' }, simulated: { $ne: true } }, { projection: { _id: 1, platform: 1, startedAt: 1, endedAt: 1, lastActiveAt: 1 } })
+        .limit(100)
+        .toArray()
+        .catch(() => [])
+    ]);
 
-  const body = orderInsights.analyzeOrders({
-    transactions: txns,
-    cancellations,
-    feedbacks: ctx.items,
-    liveSessions
+    const body = orderInsights.analyzeOrders({
+      transactions: txns,
+      cancellations,
+      feedbacks: ctx.items,
+      liveSessions
+    });
+    body.alerts = require('../services/order_alerts').buildOrderAlerts(body);
+    if (orderInsightsMemo.size > 20) orderInsightsMemo.clear();
+    orderInsightsMemo.set(ctx.dbName, { key: memoKey, at: Date.now(), body });
+    return body;
   });
-  body.alerts = require('../services/order_alerts').buildOrderAlerts(body);
-  if (orderInsightsMemo.size > 20) orderInsightsMemo.clear();
-  orderInsightsMemo.set(ctx.dbName, { key: memoKey, at: Date.now(), body });
   res.json(body);
 }));
 
