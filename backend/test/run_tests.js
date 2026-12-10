@@ -5019,6 +5019,48 @@ testAsync('G5: analyzeFeedbackBatch giữ câu ViSoBERT tự tin và chỉ gửi
 // ------------------------------------------------------------------
 console.log('\nPLAYBOOK & PHÂN TÍCH L3 (G6)');
 
+test('Gán nhãn đúng mã phản hồi cả khi nhà cung cấp trả sai thứ tự', () => {
+  const { alignResults } = require('../services/review_evidence');
+  assert.deepStrictEqual(alignResults([{ reviewId: 1 }, { reviewId: 0 }], 2).map((r) => r.reviewId), [0, 1]);
+  assert.throws(() => alignResults([{ reviewId: 0 }, { reviewId: 0 }], 2));
+  assert.throws(() => alignResults([{ reviewId: 0 }], 2));
+  assert.throws(() => alignResults([{ reviewId: 2 }], 1));
+});
+
+test('Phản hồi đồ gia dụng: đối chiếu dấu hiệu, phủ định, câu hỏi và chuyển duyệt', async () => {
+  const { labelReviews } = require('../services/label_cascade');
+  const { classifyByRulesFallback } = require('../services/ai_analyzer');
+  const { groundedLabels } = require('../services/review_evidence');
+  const { summarizeRoots } = require('../services/playbook_library');
+  const productName = 'Lò vi sóng BlueStone MOB-7815';
+  const texts = ['Giao nhanh nhưng bật mãi không lên', 'Đĩa không quay và thiếu phiếu bảo hành',
+    'Máy không bị rò nước', 'Máy có rò nước không ạ?', 'Nếu máy rò nước thì làm sao?', 'Máy có bảo hành không ạ?'];
+  const labels = await labelReviews(texts.map((text) => ({ text, productName })), {
+    analyzeFeedbackBatch: async (rows) => rows.map((r) => classifyByRulesFallback(r.text)),
+    judgeSarcasm: async () => null
+  });
+  assert.deepStrictEqual(labels[0].rootCauses, ['NO_POWER']);
+  assert.ok(labels[0].rootEvidence.every((e) => texts[0].includes(e.quote)));
+  assert.deepStrictEqual([...labels[1].rootEvidence, ...labels[1].secondaryRootEvidence].map((e) => e.key).sort(), ['MECH_PART','NO_WARRANTY_CARD']);
+  for (const label of labels.slice(2)) assert.deepStrictEqual(label.rootCauses, []);
+  assert.strictEqual(labels[5].sentiment, 'Neutral');
+  const wrong = groundedLabels({ category: 'ProductQuality', subCategory: 'TechnicalDefect', sentiment: 'Negative',
+    labelledBy: 'llm', rootCauses: ['NO_POWER'], rootEvidence: [{ key: 'NO_POWER', quote: 'không lên nguồn' }] },
+    { productName, text: 'Máy dùng không như mong đợi' });
+  assert.deepStrictEqual(wrong.rootCauses, []);
+  assert.deepStrictEqual(wrong.rootCandidates, ['NO_POWER']);
+  assert.strictEqual(wrong.needsReview, true);
+  const novel = { category: 'ProductQuality', subCategory: 'TechnicalDefect', sentiment: 'Negative', labelledBy: 'llm',
+    rootCauses: ['CONTROL_FAULT'], rootEvidence: [{ key: 'CONTROL_FAULT', quote: 'bấm tăng mà số cứ tụt' }] };
+  const source = { productName, text: 'Bảng điều khiển lạ quá, bấm tăng mà số cứ tụt' };
+  assert.deepStrictEqual(groundedLabels(novel, source).rootCauses, []);
+  assert.deepStrictEqual(groundedLabels({ ...novel, corroboratedRoots: ['CONTROL_FAULT'] }, source).rootCauses, ['CONTROL_FAULT']);
+  assert.deepStrictEqual(groundedLabels({ ...novel, corroboratedRoots: ['CONTROL_FAULT'] }, {
+    productName, text: 'Nếu bấm tăng mà số cứ tụt thì xử lý ra sao?'
+  }).rootCauses, []);
+  assert.strictEqual(summarizeRoots([wrong, { ...labels[0], needsReview: true }]).list.length, 0);
+});
+
 test('G6: ROOT_PLAYBOOKS phủ đủ 19 khóa L3, recommender gắn L3 vào dataProfile.facts & steps, chat_engine productFocus liệt kê L3', () => {
   const pbLib = require('../services/playbook_library');
   const recommender = require('../services/recommender');

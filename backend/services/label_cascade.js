@@ -13,6 +13,7 @@
  */
 
 const taxonomy = require('./taxonomy');
+const { groundedLabels } = require('./review_evidence');
 const { analyzeFeedbackBatch, judgeSarcasm } = require('./ai_analyzer');
 const { sarcasmSignals, resolveVotes, ratingVote, hasPraise } = require('./sarcasm');
 
@@ -39,7 +40,7 @@ function applyJudgement(item, primary, judge) {
     return {
       ...primary,
       sarcasm: { suspected: false, verdict: primary.sarcasm === true ? 'sarcastic' : null, signals: [], by: primary.labelledBy },
-      needsReview: false
+      needsReview: Boolean(primary.needsReview)
     };
   }
 
@@ -72,7 +73,7 @@ function applyJudgement(item, primary, judge) {
       rating: ratingVote(item.rating),
       tally: vote.tally
     },
-    needsReview: judgeMissing || vote.needsReview || contradiction,
+    needsReview: Boolean(primary.needsReview) || judgeMissing || vote.needsReview || contradiction,
     labelledBy: vote.sentiment !== primary.sentiment || vote.category !== primary.category ? 'cascade' : primary.labelledBy
   };
 }
@@ -100,7 +101,10 @@ async function labelReviews(reviews, deps = {}) {
   }
   const judgeAt = new Map(flaggedIdx.map((i, k) => [i, judges[k] || null]));
 
-  return items.map((it, i) => applyJudgement(it, primary[i] || {}, judgeAt.get(i) ?? null));
+  return items.map((it, i) => {
+    const voted = applyJudgement(it, primary[i] || {}, judgeAt.get(i) ?? null);
+    return groundedLabels(voted, it);
+  });
 }
 
 module.exports = { labelReviews, applyJudgement };

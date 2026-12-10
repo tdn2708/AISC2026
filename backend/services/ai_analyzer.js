@@ -18,6 +18,7 @@ const axios = require('axios');
 const taxonomy = require('./taxonomy');
 const { normalize, maskPII, stripHtml } = require('./normalizer');
 const visobert = require('./visobert_client');
+const { alignResults, sourceText, groundedLabels } = require('./review_evidence');
 
 /**
  * KHỞI TẠO MUỘN (lazy) CÁC CLIENT MÔ HÌNH NGÔN NGỮ.
@@ -133,6 +134,12 @@ function rootCausesPrompt(pack = taxonomy.DEFAULT_ROOT_PACK) {
  */
 function classifyByRulesFallback(text, rating = null) {
   const norm = normalize(text);
+  // A single straightforward pre-sale question carries no report of a defect.
+  if (/^\s*(?:(?:cho (?:mình|em|tôi) hỏi|shop ơi)[,:]?\s*)?(?:(?:sản phẩm|máy|nồi|bếp|shop)(?: này)?\s+)?có\s+[^.,;!?]{1,80}\s+không(?:\s+(?:ạ|nhỉ))?\s*\??\s*$/iu.test(text)
+      && !/(?:nhưng|tuy nhiên|đã thử|mua rồi|cách sửa|cách xử lý|khắc phục)/iu.test(text)) {
+    return { category: 'Other', subCategory: null, sentiment: 'Neutral', aspects: [], entities: {},
+      labelledBy: 'rules', aiSummary: 'Câu hỏi cần thông tin' };
+  }
   const matches = taxonomy.classifyByRules(norm.normalized);
 
   const NEGATIVE_MARKERS = /(chậm|hỏng|lỗi|tệ|xấu|kém|mất|thiếu|đắt|vỡ|móp|không|chưa|bực|thất vọng|tiêu cực|lag)/;
@@ -199,6 +206,7 @@ function coerceResult(raw, originalText) {
     return { ...fb, sentiment: sentiment !== 'Neutral' ? sentiment : fb.sentiment };
   }
 
+  const source = sourceText(originalText);
   const rootCauses = taxonomy.normalizeRootCauses(raw.rootCauses ?? raw.root_causes, { nonComplaint: category === 'Other' });
   const failureTiming = rootCauses.length ? taxonomy.normalizeTiming(raw.failureTiming ?? raw.failure_timing) : null;
 
@@ -206,6 +214,7 @@ function coerceResult(raw, originalText) {
     category,
     subCategory: cause,
     rootCauses,
+    rootEvidence: Array.isArray(raw.rootEvidence) ? raw.rootEvidence.filter((e) => rootCauses.includes(e?.key) && typeof e.quote === 'string' && e.quote.length <= 200 && source.includes(e.quote)).slice(0, 8) : [],
     ...(failureTiming ? { failureTiming } : {}),
     sentiment,
     aspects: Array.isArray(raw.aspects)
@@ -291,7 +300,8 @@ const analyzeFeedbackBatch = async (reviewsInput, deps = {}) => {
     const uncertainIdx = [];
     for (let i = 0; i < reviewsArray.length; i += 1) {
       const isApp = taxonomy.isApplianceProduct(reviewsArray[i].productName, reviewsArray[i].productType);
-      if (!visobert.isConfidentPrediction(viaModel[i], { isAppliance: isApp })) {
+      if (!visobert.isConfidentPrediction(viaModel[i], { isAppliance: isApp }) ||
+          (viaModel[i]?.rootCauses?.length && groundedLabels(viaModel[i], reviewsArray[i]).rootCandidates.length > 0)) {
         uncertainIdx.push(i);
       }
     }
@@ -300,7 +310,12 @@ const analyzeFeedbackBatch = async (reviewsInput, deps = {}) => {
     uncertainIdx.forEach((origIdx, k) => {
       const res = llmOut[k];
       // Chỉ thay thế khi LLM thật sự trả nhãn (nếu LLM lỗi rơi về luật thì giữ dự đoán ViSoBERT)
-      if (res && res.labelledBy !== 'rules') out[origIdx] = res;
+      if (res && res.labelledBy !== 'rules') {
+        const first = viaModel[origIdx];
+        const agreement = res.category === first?.category && res.subCategory === first?.subCategory
+          ? (res.rootCauses || []).filter((key) => first.rootCauses?.includes(key)) : [];
+        out[origIdx] = { ...res, corroboratedRoots: agreement };
+      }
     });
     return out;
   }
@@ -354,7 +369,8 @@ async function analyzeChunkWithLLM(items) {
   // Che PII TRƯỚC khi văn bản rời khỏi tiến trình. Bản cũ gửi nguyên văn
   // (kèm số điện thoại, email, mã đơn) sang Groq — trái với chính nguyên tắc
   // "PII không bao giờ chạm tới mô hình" ở normalizer.js.
-  const maskedReviews = items.map((r) => ({
+  const maskedReviews = items.map((r, reviewId) => ({
+    reviewId,
     text: maskPII(stripHtml(r.text)).text,
     rating: r.rating,
     ...(r.productType ? { productType: r.productType } : {})
@@ -389,8 +405,10 @@ mai thì "sarcasm": false.
 ${SARCASM_NOT} Số sao chỉ là gợi ý, không tự quyết: 1 sao mà nội
 dung khen thật lòng (ví dụ chọn nhầm sao) thì vẫn là "Positive".
 
-Với MỖI bình luận trong mảng đầu vào, trả về một đối tượng JSON:
+Với mỗi bình luận, chép đúng số nguyên reviewId của nó vào kết quả. Mỗi mã L3 cần một đoạn trích đúng nguyên văn mô tả sự việc. Nếu chỉ có giả thiết, lời phủ định hoặc lời khen, bỏ mã đó. Trả về một đối tượng JSON theo mẫu:
 {
+  "reviewId": 0,
+  "rootEvidence": [{"key":"<mã L3>", "quote":"<trích nguyên văn cụm chứng minh mã này trong phản hồi, tối đa 200 ký tự>"}],
   "category": "<một mã Level 1 ở trên, hoặc 'Other'>",
   "subCategory": "<một mã Level 2 thuộc đúng category đó, hoặc null>",
   "rootCauses": ["<mã L3 nếu là lỗi đồ gia dụng ở trên, hoặc []>"],
@@ -439,10 +457,11 @@ ${JSON.stringify(maskedReviews)}`;
           ? parsed
           : Array.isArray(parsed?.results) ? parsed.results : Object.values(parsed || {}).find((v) => Array.isArray(v)) || [];
         if (arr.length === 0) throw new Error('mô hình trả về mảng rỗng');
+        const aligned = alignResults(arr, reviewsArray.length);
         return reviewsArray.map((text, i) => {
-          const r = coerceResult(arr[i], text);
+          const r = coerceResult(aligned[i], text);
           // Mô hình đã thấy số sao và tự kết luận có mỉa mai hay không
-          if (r.labelledBy === 'llm') r.sarcasm = arr[i]?.sarcasm === true;
+          if (r.labelledBy === 'llm') r.sarcasm = aligned[i]?.sarcasm === true;
           return r;
         });
       } catch (error) {
@@ -477,7 +496,8 @@ async function judgeSarcasm(items) {
   const out = [];
   for (let i = 0; i < items.length; i += LLM_BATCH_SIZE) {
     const chunk = items.slice(i, i + LLM_BATCH_SIZE);
-    const data = chunk.map((it) => ({
+    const data = chunk.map((it, reviewId) => ({
+      reviewId,
       text: maskPII(stripHtml(it.text)).text,
       rating: Number.isFinite(it.rating) ? it.rating : null,
       currentLabel: { sentiment: it.primary?.sentiment, category: it.primary?.category, subCategory: it.primary?.subCategory }
@@ -485,6 +505,7 @@ async function judgeSarcasm(items) {
     const prompt = `Bạn là người kiểm tra lại nhãn cho đánh giá khách hàng tiếng Việt trên sàn thương mại điện tử.
 Các câu dưới đây bị NGHI là mỉa mai (dùng lời khen để chê). Với mỗi câu, đọc nội dung,
 số sao ("rating", 1-5 hoặc null) và nhãn hiện tại, rồi quyết định:
+- "reviewId": chép lại số nguyên reviewId của câu đang xét.
 - "sarcastic": true nếu người viết đang mỉa mai, false nếu khen/chê thật lòng.
 - "sentiment": cảm xúc THẬT của người viết: "Positive" | "Negative" | "Neutral".
 - "category" và "subCategory": vấn đề THẬT bị chê theo taxonomy, hoặc "Other"/null nếu không chê gì.
@@ -523,7 +544,7 @@ ${JSON.stringify(data)}`;
           const parsed = JSON.parse(stripCodeFence(await call()));
           const arr = Array.isArray(parsed) ? parsed : parsed?.results;
           if (!Array.isArray(arr) || arr.length !== chunk.length) throw new Error('số kết quả không khớp');
-          got = arr.map((r) => {
+          got = alignResults(arr, chunk.length).map((r) => {
             const category = taxonomy.normalizeCategory(r?.category);
             return {
               sarcastic: r?.sarcastic === true,

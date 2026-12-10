@@ -95,6 +95,12 @@ const FeedbackDetail = ({ item, onClose }) => {
             </div>
           )}
 
+          {item.rootEvidence?.length > 0 && <section>
+            <h3 className="mb-2 text-sm font-semibold text-ink-hi">Chi tiết khách đã mô tả</h3>
+            {item.rootEvidence.map((e) => <p key={e.label} className="mb-1 text-sm text-ink-mid"><strong>{e.label}</strong> · “{e.quote}”</p>)}
+          </section>}
+          {item.rootCandidates?.length > 0 && <p className="text-sm text-ink-mid">Nhãn cần kiểm tra thêm · {item.rootCandidates.join(', ')}</p>}
+
           {item.aiSummary && (
             <div>
               <h3 className="mb-1 text-sm font-semibold text-ink-hi">Tóm tắt</h3>

@@ -1103,7 +1103,11 @@ function summarizeRoots(members) {
   const counts = new Map();
   let withRoot = 0;
   for (const f of members || []) {
-    const roots = Array.isArray(f.rootCauses) ? f.rootCauses : [];
+    if (f.needsReview) continue;
+    const roots = taxonomy.normalizeRootCauses(f.rootCauses).filter((key) => {
+      const info = taxonomy.rootCauseInfo(key);
+      return (!f.category || f.category === info.parentCategory) && (!f.subCategory || f.subCategory === info.parentCause);
+    });
     if (roots.length) withRoot += 1;
     for (const k of roots) {
       if (!taxonomy.rootCauseInfo(k)) continue;
@@ -1132,7 +1136,7 @@ function rootActionsFor(members, { scopeLabel } = {}) {
   const actions = [];
   for (const item of list.slice(0, 3)) {
     const pb = ROOT_PLAYBOOKS[item.key];
-    if (!pb) continue;
+    if (!pb || (item.count < 2 && pb.kind !== 'INVESTIGATE')) continue;
     const scope = scopeLabel || 'nhóm sản phẩm liên quan';
     const text = pb.template
       .replace(/\{scope\}/g, scope)

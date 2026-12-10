@@ -82,8 +82,11 @@ function applyHumanLabels(feedbacks, labels) {
     if (l.correctCause) f.subCategory = l.correctCause;
     if (Array.isArray(l.correctRootCauses)) {
       f.rootCauses = taxonomy.normalizeRootCauses(l.correctRootCauses, { nonComplaint: f.category === 'Other' });
-    } else if (f.category === 'Other') {
-      f.rootCauses = [];
+    } else {
+      f.rootCauses = (f.rootCauses || []).filter((key) => {
+        const root = taxonomy.rootCauseInfo(key);
+        return root && root.parentCategory === f.category && root.parentCause === f.subCategory;
+      });
     }
     f.categoryLabel = taxonomy.categoryLabel(f.category);
     f.causeLabel = taxonomy.causeLabel(f.category, f.subCategory);
@@ -92,6 +95,10 @@ function applyHumanLabels(feedbacks, labels) {
     if (typeof l.sarcasm === 'boolean') {
       f.sarcasm = { ...(f.sarcasm || {}), verdict: l.sarcasm ? 'sarcastic' : 'literal', by: 'human' };
     }
+    f.rootEvidence = (f.rootEvidence || []).filter((e) => f.rootCauses?.includes(e.key));
+    f.rootCandidates = [];
+    f.secondaryRootEvidence = [];
+    if (!f.rootCauses?.length) f.failureTiming = null;
     f.labelledBy = 'human';
     f.needsReview = false;
     applied += 1;

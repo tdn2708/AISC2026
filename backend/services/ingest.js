@@ -138,6 +138,9 @@ function buildFeedbackDocs(rawReviews, aiResults, meta) {
       subCategory,
       // Nguyên nhân gốc rễ cấp 3 (L3, đa nhãn, tùy chọn; câu không phải khiếu nại là [])
       ...(rootCauses.length ? { rootCauses } : { rootCauses: [] }),
+      ...(ai.rootCandidates?.length ? { rootCandidates: ai.rootCandidates } : {}),
+      ...(ai.secondaryRootEvidence?.length ? { secondaryRootEvidence: ai.secondaryRootEvidence } : {}),
+      ...(Array.isArray(ai.rootEvidence) ? { rootEvidence: ai.rootEvidence.filter((e) => rootCauses.includes(e?.key)) } : {}),
       ...(failureTiming ? { failureTiming } : {}),
       sentiment: ai.sentiment || 'Neutral',
       aiSummary: ai.aiSummary || null,

@@ -73,6 +73,10 @@ function publicItem(f) {
     categoryLabel: f.categoryLabel || taxonomy.categoryLabel(f.category),
     subCategory: f.subCategory,
     causeLabel: f.causeLabel || taxonomy.causeLabel(f.category, f.subCategory),
+    rootEvidence: [...(f.rootEvidence || []), ...(f.secondaryRootEvidence || [])].map((e) => ({
+      label: taxonomy.rootCauseLabel(e.key), quote: e.quote
+    })),
+    rootCandidates: (f.rootCandidates || []).map((key) => taxonomy.rootCauseLabel(key)).filter(Boolean),
     rootCauses: Array.isArray(f.rootCauses) ? f.rootCauses : [],
     rootCauseLabels: Array.isArray(f.rootCauseLabels)
       ? f.rootCauseLabels

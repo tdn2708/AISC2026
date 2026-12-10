@@ -15,7 +15,7 @@ const TAXONOMY = {
     owner: 'Vận hành / Logistics',
     impact: 0.55,
     causes: {
-      LateDelivery:         { label: 'Giao chậm',                   keywords: ['giao trễ', 'ship chậm', 'chờ mãi', 'mấy ngày rồi chưa', 'chưa thấy', 'chưa nhận được hàng', 'giữ hàng', 'bao giờ mới', 'vẫn chưa tới', 'tăm hơi', 'chưa giao', 'quá hẹn', 'trễ hẹn'] },
+      LateDelivery:         { label: 'Giao chậm',                   keywords: [/(?:đợi|chờ|đặt|hẹn giao)[^.,;!?]{0,38}(?:chưa (?:thấy|nhận|giao)|mới (?:tới|đến|nhận|giao))/u, 'giao trễ', 'ship chậm', 'chờ mãi', 'mấy ngày rồi chưa', 'chưa thấy', 'chưa nhận được hàng', 'giữ hàng', 'bao giờ mới', 'vẫn chưa tới', 'tăm hơi', 'chưa giao', 'quá hẹn', 'trễ hẹn'] },
       LostPackage:          { label: 'Thất lạc',                    keywords: ['thất lạc', 'mất hàng', 'không nhận được', 'mất đơn', 'không có hàng'] },
       DamagedInTransit:     { label: 'Hư hỏng khi vận chuyển',      keywords: ['móp', 'bẹp', 'hộp nát', 'rách nát', 'vỡ khi nhận', 'đóng gói ẩu', 'bể khi giao', 'nát bươm', 'quăng quật', 'dập nát', 'không còn nguyên', 'bẹp dúm'], mentions: [{ terms: ['thùng carton'], cues: 'damage' }] },
       WrongAddress:         { label: 'Sai địa chỉ',                 keywords: ['sai địa chỉ', 'giao nhầm', 'nhầm nhà', 'giao sai người', 'đưa nhầm', 'nhà người khác', 'tòa đối diện', 'nhầm địa chỉ'] },
@@ -27,8 +27,8 @@ const TAXONOMY = {
     owner: 'Sản phẩm / QC',
     impact: 0.70,
     causes: {
-      NotAsDescribed:       { label: 'Không đúng mô tả',            keywords: ['không giống', 'khác ảnh', 'không đúng mô tả', 'khác quảng cáo', 'khác hình', 'size ghi', 'mặc vào chật', 'không như mô tả'] },
-      TechnicalDefect:      { label: 'Lỗi kỹ thuật',                keywords: ['hỏng', 'không lên nguồn', 'chết máy', 'không hoạt động', 'tụt pin', 'lỗi phần cứng', 'yếu pin', 'hết pin nhanh', 'cục gạch', 'không nhận sạc', 'chập chờn', 'dùng được mấy hôm', 'dùng được đúng'], mentions: [{ terms: ['đèn báo'], cues: 'device' }] },
+      NotAsDescribed:       { label: 'Không đúng mô tả',            keywords: [/(?:hình|ảnh|mô tả|quảng cáo)[^.,;!?]{0,18}(?:khác (?:xa|hẳn)|một đằng)|(?:khác (?:xa|hẳn)|chẳng giống)[^.,;!?]{0,15}(?:ảnh|hình|mô tả)/u, 'không giống', 'khác ảnh', 'không đúng mô tả', 'khác quảng cáo', 'khác hình', 'size ghi', 'mặc vào chật', 'không như mô tả'] },
+      TechnicalDefect:      { label: 'Lỗi kỹ thuật',                keywords: [/(?:mới dùng|vừa dùng|dùng được)[^.,;!?]{0,24}(?:đã|thì) (?:hỏng|tắt ngúm|chết máy|không lên)/u, 'hỏng', 'không lên nguồn', 'chết máy', 'không hoạt động', 'tụt pin', 'lỗi phần cứng', 'yếu pin', 'hết pin nhanh', 'cục gạch', 'không nhận sạc', 'chập chờn', 'dùng được mấy hôm', 'dùng được đúng'], mentions: [{ terms: ['đèn báo'], cues: 'device' }] },
       ExpiredOrStale:       { label: 'Hết hạn / kém tươi',          keywords: ['hết hạn', 'mốc', 'ôi thiu', 'không tươi', 'cận date', 'quá date', 'quá hạn', 'héo', 'úa', 'hư thối', 'có mùi'] },
       MissingAccessory:     { label: 'Thiếu phụ kiện',              keywords: ['thiếu phụ kiện', 'thiếu cáp', 'thiếu sạc', 'thiếu quà', 'không có dây', 'chẳng có dây', 'thiếu đồ', 'không kèm', 'thiếu món', 'chẳng thấy'] },
       SuspectedCounterfeit: { label: 'Nghi ngờ hàng giả',           keywords: ['hàng giả', 'hàng nhái', 'hàng dựng', 'không chính hãng'] }
@@ -39,7 +39,7 @@ const TAXONOMY = {
     owner: 'CSKH',
     impact: 0.45,
     causes: {
-      SlowResponse:         { label: 'Phản hồi chậm',               keywords: ['không trả lời', 'không rep', 'gọi không nghe máy', 'chờ phản hồi', 'không ai bắt máy', 'không phản hồi', 'không rep gì'] },
+      SlowResponse:         { label: 'Phản hồi chậm',               keywords: [/(?:nhắn|liên hệ|gửi tin)[^.,;!?]{0,36}(?:không|chẳng|chưa) (?:ai |thấy ai )?(?:trả lời|phản hồi|hồi âm)/u, 'không trả lời', 'không rep', 'gọi không nghe máy', 'chờ phản hồi', 'không ai bắt máy', 'không phản hồi', 'không rep gì'] },
       BadAttitude:          { label: 'Thái độ phục vụ',             keywords: ['thái độ', 'hống hách', 'lồi lõm', 'mất lịch sự', 'khó chịu ra mặt', 'cáu gắt', 'xấc'] },
       WrongInformation:     { label: 'Tư vấn sai thông tin',        keywords: ['tư vấn sai', 'sai thông tin', 'nói một đằng', 'lúc mua thì bảo', 'giờ lại nói', 'nói khác'] },
       UnresolvedCase:       { label: 'Không giải quyết dứt điểm',   keywords: ['chưa giải quyết', 'đá qua đá lại', 'vẫn chưa xong', 'không ai xử lý'] }
@@ -51,8 +51,8 @@ const TAXONOMY = {
     impact: 0.90,
     causes: {
       GatewayError:         { label: 'Lỗi cổng thanh toán',         keywords: ['lỗi thanh toán', 'không thanh toán được', 'giao dịch thất bại', 'thanh toán trục trặc', 'cổng cứ treo', 'không đặt được hàng', 'thẻ khác cũng không', /thanh toán[^.,;]{0,15}(lỗi|không được|thất bại|trục trặc)/], mentions: [{ terms: ['cổng thanh toán'], cues: 'payment' }] },
-      DoubleCharge:         { label: 'Trừ tiền hai lần',            keywords: ['trừ hai lần', 'trừ 2 lần', 'trừ tiền thừa', 'mất tiền oan', 'trừ tiền hai'] },
-      WrongPromotion:       { label: 'Sai khuyến mãi',              keywords: ['không áp mã', 'mã giảm giá lỗi', 'voucher không dùng được', 'chẳng thấy trừ', 'không được giảm', 'mã hết hạn'] },
+      DoubleCharge:         { label: 'Trừ tiền hai lần',            keywords: [/(?:trừ tiền|trừ trong tài khoản|tính tiền|thu tiền)[^.,;!?]{0,18}(?:hai|2) (?:lần|lượt)/u, 'trừ hai lần', 'trừ 2 lần', 'trừ tiền thừa', 'mất tiền oan', 'trừ tiền hai'] },
+      WrongPromotion:       { label: 'Sai khuyến mãi',              keywords: [/(?:mã giảm|voucher|mã khuyến mãi|giảm giá)[^.,;!?]{0,48}(?:không|chẳng|chưa) (?:được trừ|áp dụng được|thấy trừ|giảm đồng nào)/u, 'không áp mã', 'mã giảm giá lỗi', 'voucher không dùng được', 'chẳng thấy trừ', 'không được giảm', 'mã hết hạn'] },
       WrongInvoice:         { label: 'Sai hóa đơn',                 keywords: ['sai hóa đơn', 'hóa đơn lỗi', 'sai số tiền', 'sai mã số thuế', 'sai tên công ty'], mentions: [{ terms: ['xuất vat', 'hóa đơn xuất ra'], cues: 'invoice' }] }
     }
   },
@@ -61,8 +61,8 @@ const TAXONOMY = {
     owner: 'Kỹ thuật / IT',
     impact: 0.60,
     causes: {
-      AppSlowOrCrash:       { label: 'Ứng dụng chậm hoặc treo',     keywords: ['app lag', 'app chậm', 'lag', 'treo app', 'văng app', 'đơ app', 'giật lag', 'muốn xỉu'] },
-      LoginError:           { label: 'Lỗi đăng nhập',               keywords: ['không đăng nhập', 'lỗi đăng nhập', 'không vào được tài khoản', 'báo sai mật khẩu', 'đăng nhập không được'] },
+      AppSlowOrCrash:       { label: 'Ứng dụng chậm hoặc treo',     keywords: [/(?:ứng dụng|app)[^.,;!?]{0,20}(?:tự thoát|văng ra|quay vòng|đứng hình)/u, 'app lag', 'app chậm', 'lag', 'treo app', 'văng app', 'đơ app', 'giật lag', 'muốn xỉu'] },
+      LoginError:           { label: 'Lỗi đăng nhập',               keywords: [/(?:đăng nhập|vào tài khoản)[^.,;!?]{0,24}(?:không được|báo lỗi|thất bại)/u, 'không đăng nhập', 'lỗi đăng nhập', 'không vào được tài khoản', 'báo sai mật khẩu', 'đăng nhập không được'] },
       DisplayError:         { label: 'Lỗi hiển thị',                keywords: ['lỗi hiển thị', 'giao diện lỗi', 'ảnh không hiện', 'ô trắng', 'không hiện', 'mất chữ', 'vỡ giao diện'] },
       SearchError:          { label: 'Lỗi tìm kiếm',                keywords: ['tìm không ra', 'lỗi tìm kiếm', 'search không được', 'ô tìm kiếm', 'chẳng ra kết quả', 'không tìm thấy sản phẩm'] }
     }
@@ -72,8 +72,8 @@ const TAXONOMY = {
     owner: 'CSKH / Tài chính',
     impact: 0.75,
     causes: {
-      SlowRefund:           { label: 'Hoàn tiền chậm',              keywords: ['hoàn tiền chậm', 'chưa hoàn tiền', 'đợi hoàn tiền', 'chưa thấy tiền'] },
-      ReturnRejected:       { label: 'Từ chối đổi trả',             keywords: ['không cho đổi', 'từ chối trả hàng', 'không đổi trả', 'không chịu đổi'] },
+      SlowRefund:           { label: 'Hoàn tiền chậm',              keywords: [/(?:hoàn tiền|trả hàng)[^.,;!?]{0,44}(?:tiền chưa về|chưa (?:thấy|nhận được) tiền)/u, 'hoàn tiền chậm', 'chưa hoàn tiền', 'đợi hoàn tiền', 'chưa thấy tiền'] },
+      ReturnRejected:       { label: 'Từ chối đổi trả',             keywords: [/(?:shop|cửa hàng|người bán)[^.,;!?]{0,18}(?:không (?:chịu|chấp nhận)|từ chối) (?:đổi|nhận lại|cho trả)/u, 'không cho đổi', 'từ chối trả hàng', 'không đổi trả', 'không chịu đổi'] },
       ComplexProcess:       { label: 'Quy trình phức tạp',          keywords: ['thủ tục rườm rà', 'quy trình phức tạp', 'nhiều bước quá', 'rắc rối quá', 'rườm rà'] }
     }
   },
