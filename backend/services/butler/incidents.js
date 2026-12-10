@@ -10,6 +10,8 @@ const { healthNow } = require('../analysis_context');
 const metrics = require('../metrics');
 const { vnParts, inQuiet, severityWord, fromAlertSeverity, ago, viDate, viTime, stripTitlePrefix } = require('./text');
 
+const { incidentRef, alertPath } = require('./incident_ref');
+
 const SEV_RANK = { critical: 3, high: 2, medium: 1 };
 
 /** Gom sự cố đang mở của một kho dữ liệu */
@@ -28,7 +30,9 @@ async function collectIncidents(db, workspace, ctx, { collectorStatus } = {}) {
         severity: fromAlertSeverity(a.severity),
         title,
         why: stripTitlePrefix(title, a.summary || ''),
-        to: '/risk'
+        step: a.recommendation?.steps?.[0]?.text,
+        ref: incidentRef(workspace, a.id),
+        to: alertPath(a.id, workspace)
       });
     }
   } catch (e) {
@@ -48,7 +52,9 @@ async function collectIncidents(db, workspace, ctx, { collectorStatus } = {}) {
         severity: item.severity,
         title: item.title,
         why: stripTitlePrefix(item.title, item.why || ''),
-        to: item.actions?.[0]?.to || '/dashboard'
+        ref: isOrderAlert ? incidentRef(workspace, item.alertId) : null,
+        step: isOrderAlert ? null : item.actions?.[0]?.label,
+        to: isOrderAlert ? alertPath(item.alertId, workspace) : item.actions?.[0]?.to || '/dashboard'
       });
     }
   } catch (e) {
@@ -71,7 +77,8 @@ async function collectIncidents(db, workspace, ctx, { collectorStatus } = {}) {
             kind: 'collector',
             severity: 'high',
             title: 'Lượt tự thu thập gần nhất bị lỗi',
-            why: String(st.lastError).slice(0, 300),
+            why: 'Dữ liệu sau lần đồng bộ gần nhất có thể còn thiếu.',
+            step: 'Mở Nguồn dữ liệu, kiểm tra lượt thu thập vừa lỗi rồi chạy lại.',
             to: '/data'
           });
         }
@@ -128,32 +135,15 @@ function buildAlertMessage(items, { workspaceLabel = 'Dữ liệu thật', appUr
   if (!Array.isArray(items) || items.length === 0) return '';
   const baseUrl = String(appUrl || 'https://aisc-2026.vercel.app').replace(/\/+$/, '');
 
-  if (items.length === 1) {
-    const it = items[0];
-    const sev = severityWord(it.severity);
-    const why = String(it.why || '').trim().slice(0, 400);
-    const to = String(it.to || '/risk');
-    const url = `${baseUrl}${to.startsWith('/') ? to : '/' + to}`;
-    return [
-      `Quản gia Customer Radar, kho ${workspaceLabel}.`,
-      `[${sev}] ${it.title}`,
-      ...(why ? [why] : []),
-      'Nhắn "xem 1" để xem kế hoạch, "duyệt 1" để chấp nhận.',
-      url
-    ].join('\n');
-  }
-
-  const shown = items.slice(0, 6);
-  const rest = items.length - shown.length;
-  const lines = [
-    `Quản gia Customer Radar, kho ${workspaceLabel}: có ${items.length.toLocaleString('vi-VN')} việc mới.`,
-    ...shown.map((it, idx) => `${idx + 1}. [${severityWord(it.severity)}] ${it.title}`),
-    'Nhắn "xem <số>" để xem chi tiết, "việc" để xem cả danh sách.'
-  ];
-  if (rest > 0) {
-    lines.push(`Còn ${rest.toLocaleString('vi-VN')} việc nữa, nhắn "việc" để xem.`);
-  }
-  return lines.join('\n');
+  const [lead, ...others] = [...items].sort((a, b) => (SEV_RANK[b.severity] || 0) - (SEV_RANK[a.severity] || 0));
+  return [
+    `[${severityWord(lead.severity)}] ${lead.title}`,
+    String(lead.why || '').trim().slice(0, 320),
+    lead.step && `Việc nên làm: ${lead.step}`,
+    lead.ref && `Nhắn “xem ${lead.ref}” để xem bằng chứng và quyết định.`,
+    `${workspaceLabel}: ${baseUrl}${lead.to || '/dashboard'}`,
+    others.length && `Còn ${others.length} việc trong đợt này. Nhắn “việc” để mở danh sách.`
+  ].filter(Boolean).join('\n');
 }
 
 /** Tóm tắt ngữ cảnh phân tích cho bản tin sáng / lệnh tình hình */
@@ -196,9 +186,8 @@ function buildDigest({ workspaceLabel = 'Dữ liệu thật', ctxSummary = {}, i
   if (v) {
     const vnd = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} triệu đ` : `${Math.round(n / 1000).toLocaleString('vi-VN')} nghìn đ`);
     const parts = [];
-    if (v.saved?.complaintsAvoided > 0) parts.push(`tránh được ${v.saved.complaintsAvoided.toLocaleString('vi-VN')} khiếu nại${v.saved.amount ? ` (khoảng ${vnd(v.saved.amount)})` : ''}`);
-    if (v.live?.lostFlagged > 0) parts.push(`báo kịp ${vnd(v.live.lostFlagged)} lỡ vì hết hàng khi live`);
-    if (v.atRisk?.amount > 0) parts.push(`doanh thu đang có rủi ro ${vnd(v.atRisk.amount)}`);
+    if (v.saved?.measured) parts.push(`${v.saved.improved}/${v.saved.measured} việc có tỉ lệ vấn đề giảm sau khi thực hiện`);
+    if (v.atRisk?.amount > 0) parts.push(`${vnd(v.atRisk.amount)} trên ${v.atRisk.matchedOrders} đơn đối soát liên quan cảnh báo đang mở`);
     if (parts.length) lines.push(`${v.windowDays || 30} ngày qua: ${parts.join(', ')}.`);
   }
 
@@ -220,10 +209,10 @@ function buildDigest({ workspaceLabel = 'Dữ liệu thật', ctxSummary = {}, i
     // Danh sách việc đánh số (engine.buildTaskItems, đã lưu cho lệnh "duyệt <số>")
     const top = tasks.slice(0, 3);
     lines.push(tasks.length > 3 ? `Việc hôm nay, ${tasks.length.toLocaleString('vi-VN')} việc, 3 việc gấp nhất:` : `Việc hôm nay, ${tasks.length.toLocaleString('vi-VN')} việc:`);
-    for (const t of top) lines.push(`${t.n}. [${severityWord(t.severity)}] ${t.title}${t.riskVnd ? `, rủi ro ${taskVnd(t.riskVnd)}` : ''}`);
+    for (const t of top) lines.push(`${t.n}. [${severityWord(t.severity)}] ${t.title}${t.riskVnd ? `, giá trị đơn đối soát ${taskVnd(t.riskVnd)}` : ''}`);
     const firstAlert = top.find((t) => t.kind === 'alert');
     lines.push(firstAlert
-      ? `Nhắn "duyệt ${firstAlert.n}" để chấp nhận kế hoạch, "xem ${firstAlert.n}" để xem kế hoạch${tasks.length > 3 ? ', "việc" để xem đủ danh sách' : ''}.`
+      ? `Nhắn "xem ${firstAlert.ref || firstAlert.n}" để xem bằng chứng và kế hoạch${tasks.length > 3 ? ', "việc" để xem đủ danh sách' : ''}.`
       : `Nhắn "việc" để xem đủ danh sách.`);
   } else if (Array.isArray(incidents)) {
     if (incidents.length === 0) {

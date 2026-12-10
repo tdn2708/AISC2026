@@ -158,7 +158,7 @@ function buildSlots(alert, profile, ctx) {
 
   const rev = profile.revenue;
   slots.revenue = rev.measurable
-    ? `${formatVnd(rev.extrapolatedVnd || rev.atRiskVnd)}${rev.isLowerBound ? ' (cận dưới, có chứng từ cho ' + formatPct(rev.coverage, 0) + ' bằng chứng)' : ''}`
+    ? `${formatVnd(rev.atRiskVnd)}${rev.isLowerBound ? ' (đối soát được ' + formatPct(rev.coverage, 0) + ' bằng chứng)' : ''}`
     : null;
 
   // Tỉ trọng của chiều trội nhất, dùng trong các câu dẫn chứng
@@ -280,9 +280,9 @@ function learnedPrior(actionId, learning) {
  */
 function impactScore(alert, profile) {
   const rev = profile.revenue;
-  if (rev.measurable && rev.extrapolatedVnd > 0) {
+  if (rev.measurable && rev.atRiskVnd > 0) {
     // Thang log: 1 triệu ~ 0.25, 10 triệu ~ 0.5, 100 triệu ~ 0.75
-    const scaled = Math.log10(Math.max(rev.extrapolatedVnd, 1)) / 8;
+    const scaled = Math.log10(Math.max(rev.atRiskVnd, 1)) / 8;
     return Math.min(1, Math.max(0, scaled));
   }
   const affected = alert.affectedCustomers || 0;
@@ -403,13 +403,13 @@ function learnFromDecisions(decisions = []) {
  * Đây là so sánh trước/sau, chưa loại trừ mùa vụ hay khuyến mãi, nên chỉ trộn
  * vào hiệu quả kỳ vọng chứ không thay hẳn (scoreAction).
  */
-function learnOutcomes(decisions = [], items = [], now = new Date(), windowDays = 7) {
+function learnOutcomes(decisions = [], items = [], now = new Date()) {
   const outcomes = new Map();
   if (!items.length) return outcomes;
-  const insights = require('./insights');
+  const { executionEffect } = require('./execution');
   for (const d of decisions) {
     if (d.decision !== 'ACCEPTED' || !Array.isArray(d.actionIds) || !d.actionIds.length) continue;
-    const eff = insights.decisionEffect(items, d, now, windowDays);
+    const eff = executionEffect(items, d, now);
     if (!eff || eff.status !== 'done' || !eff.enough || !eff.before?.rate || eff.after?.rate == null) continue;
     // Dùng thay đổi đã trừ nhịp chung của các sản phẩm khác khi có đối chứng
     const delta = eff.adjustedChange ?? (eff.after.rate - eff.before.rate);
@@ -641,6 +641,7 @@ function buildRecommendation(alert, options = {}) {
       weightedCount: profile.weightedCount,
       excludedByTrust: alert.excludedByTrust,
       affectedCustomers: alert.affectedCustomers,
+      reconciledIds: evidence.map((f) => String(f._id)),
       evidenceIds: alert.evidenceIds
     },
 
@@ -691,7 +692,7 @@ function bundle(recommendations) {
       text: members[0].step.text,
       alertIds: members.map((m) => m.rec.alertId),
       combinedAffected: members.reduce((s, m) => s + (m.rec.evidence.affectedCustomers || 0), 0),
-      combinedRevenueVnd: members.reduce((s, m) => s + (m.rec.dataProfile.revenue.extrapolatedVnd || 0), 0),
+      combinedRevenueVnd: [...new Map(members.flatMap((m) => (m.rec.dataProfile.revenue.orders || []).map((o) => [o.orderId, o.amount]))).values()].reduce((sum, amount) => sum + amount, 0),
       maxScore: Math.max(...members.map((m) => m.step.score)),
       note: `${members.length} cảnh báo khác nhau cùng dẫn tới hành động này. Xử lý một lần giải quyết được cả ${members.length} cảnh báo.`
     });

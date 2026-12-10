@@ -54,15 +54,19 @@ const IssueRow = ({ r }) => {
 
 const ValueCard = () => {
   const [v, setV] = useState(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let alive = true;
-    axios.get('/value').then((r) => alive && setV(r.data)).catch(() => {});
+    axios.get('/value').then((r) => alive && setV(r.data)).catch(() => alive && setFailed(true));
     return () => { alive = false; };
   }, []);
-  if (!v) return null;
+  if (!v) return <section className="glass-strong mb-8 rounded-surf p-5" role="status">
+    <h2 className="text-heading font-semibold text-ink-hi">Giá trị đơn và kết quả xử lý</h2>
+    <p className="mt-2 text-sm text-ink-mid">{failed ? 'Không tải được dữ liệu đối soát. Tải lại trang để thử lại.' : 'Đang đối soát đơn và kết quả xử lý…'}</p>
+  </section>;
   const { atRisk, saved, live, impact } = v;
   const hasImpact = Boolean(impact?.available);
-  if (!hasImpact && !atRisk.amount && !saved.measured && !saved.pending && !live.sessions) return null;
+
 
   const monthly = impact?.monthly;
   const rows = (impact?.rows || []).slice(0, 3);
@@ -71,12 +75,12 @@ const ValueCard = () => {
 
   return (
     <section aria-labelledby="value-title" className="glass-strong mb-8 rounded-surf p-5 sm:p-6">
-      <h2 id="value-title" className="flex items-center gap-3 text-heading font-bold text-ink-hi"><TitleIcon icon={HandCoins} tone="ok" />Lỗi đang tốn shop bao nhiêu, {v.windowDays} ngày</h2>
+      <h2 id="value-title" className="flex items-center gap-3 text-heading font-bold text-ink-hi"><TitleIcon icon={HandCoins} tone="ok" />Giá trị đơn và kết quả xử lý</h2>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
         {hasImpact ? (
           monthly ? (
             <Col
-              label="Người mua gặp lỗi mỗi 30 ngày"
+              label="Ước tính người mua gặp lỗi mỗi 30 ngày"
               value={fmtInt(monthly.buyersWithIssue.est)}
               tone={monthly.buyersWithIssue.est ? 'crit' : undefined}
               sub={`khoảng ${fmtInt(monthly.buyersWithIssue.low)} đến ${fmtInt(monthly.buyersWithIssue.high)} người, ${money(monthly.valueWithIssue.est)} tiền hàng trên ${money(monthly.salesValue)} bán ra`}
@@ -91,28 +95,31 @@ const ValueCard = () => {
           )
         ) : (
           <Col
-            label="Giá trị đơn của khách đang khiếu nại"
+            label="Giá trị đơn đã đối soát"
             value={atRisk.amount ? money(atRisk.amount) : '—'}
             tone={atRisk.amount ? 'crit' : undefined}
-            sub={atRisk.alerts ? `${fmtInt(atRisk.alerts)} cảnh báo chưa xử lý${atRisk.lowerBound ? ', con số cận dưới' : ''}` : 'Không có cảnh báo nào đang chờ'}
+            sub={atRisk.alerts ? `${fmtInt(atRisk.alerts)} cảnh báo chưa xử lý · ${fmtInt(atRisk.matchedOrders)} đơn có chứng từ` : 'Không có cảnh báo nào đang chờ'}
           />
         )}
         <Col
-          label={saved.buyersSparedPer30 != null ? 'Người mua tránh được lỗi mỗi 30 ngày' : 'Khiếu nại tránh được'}
-          value={saved.buyersSparedPer30 != null ? fmtInt(saved.buyersSparedPer30) : saved.measured ? fmtInt(saved.complaintsAvoided) : '—'}
-          tone={saved.buyersSparedPer30 || saved.complaintsAvoided ? 'ok' : undefined}
-          sub={saved.measured
-            ? `${saved.valueSparedPer30 ? `${money(saved.valueSparedPer30)} tiền hàng, ` : saved.amount ? `khoảng ${money(saved.amount)}, ` : ''}${fmtInt(saved.improved)}/${fmtInt(saved.measured)} kế hoạch làm giảm khiếu nại`
-            : saved.pending ? `${fmtInt(saved.pending)} kế hoạch đang chờ đủ ngày đo` : 'Chưa có kế hoạch nào được chấp nhận'}
+          label={`Việc đã đo sau thực hiện · ${v.windowDays} ngày`}
+          value={fmtInt(saved.measured)}
+          sub={`${fmtInt(saved.improved)} việc có tỉ lệ giảm · ${fmtInt(saved.pending)} chờ đủ dữ liệu · ${fmtInt(saved.awaitingExecution)} chưa ghi hoàn thành`}
         />
         <Col
-          label="Livestream"
+          label="Giá trị lượt chốt live ước tính"
           value={live.sessions ? (liveNoPrice ? `${fmtInt(live.orders)} lượt chốt` : money(live.revenue)) : '—'}
           sub={live.sessions
             ? `${fmtInt(live.sessions)} phiên${liveNoPrice ? ', danh mục phiên chưa có giá nên chưa quy ra tiền' : ''}${live.lostFlagged ? `, báo kịp ${money(live.lostFlagged)} lỡ vì hết hàng` : ''}${live.actionsDone ? `, ${fmtInt(live.actionsDone)} việc gấp đã làm` : ''}`
             : 'Chưa có phiên live nào'}
         />
       </div>
+
+      <details className="mt-5 border-t border-line-soft pt-3">
+        <summary className="cursor-pointer font-medium text-ink-hi">Đối soát đơn liên quan cảnh báo · {atRisk.amount == null ? 'Chưa có giá trị đối soát' : money(atRisk.amount)}</summary>
+        <p className="my-2 text-sm text-ink-mid">{fmtInt(atRisk.matchedOrders)} đơn có giá trị liên quan bằng chứng · {fmtInt(atRisk.unmatched)} phản hồi chưa khớp đơn có giá trị. Mỗi mã đơn được cộng một lần.</p>
+        {atRisk.orders?.length > 0 && <div className="max-h-64 overflow-auto"><table className="data-table"><thead><tr><th>Mã đơn</th><th>Ngày đặt</th><th>Giá trị theo sổ đơn</th></tr></thead><tbody>{atRisk.orders.map((o) => <tr key={o.orderId}><td>{o.orderId}</td><td>{o.orderedAt ? new Date(o.orderedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—'}</td><td>{fmtInt(o.amount)} đ</td></tr>)}</tbody></table></div>}
+      </details>
 
       {rows.length > 0 && (
         <div className="mt-5 border-t border-line-soft pt-4">
@@ -134,11 +141,8 @@ const ValueCard = () => {
               <li>Tiền hàng dính lỗi là giá trị hàng đã bán cho người gặp lỗi (có thể phải đổi, trả, bảo hành), không phải doanh thu đã mất. Giả định người viết đánh giá đại diện cho người mua.</li>
             </>
           )}
-          {!hasImpact && <li>Giá trị đơn của khách đang khiếu nại: tổng giá trị đơn đứng sau các cảnh báo chưa xử lý; phần không có mã đơn được ngoại suy từ phần có.</li>}
-          <li>{saved.buyersSparedPer30 != null
-            ? 'Người mua tránh được lỗi: với kế hoạch gắn một sản phẩm đã đủ ngày đo, lấy mức giảm tỉ lệ khiếu nại nhân tốc độ bán của sản phẩm đó.'
-            : `Khiếu nại tránh được: với kế hoạch đã chấp nhận và đủ ngày đo, lấy tỉ lệ khiếu nại trước trừ sau, nhân số phản hồi sau. Quy ra tiền bằng giá trị đơn trung bình${saved.avgOrderValue ? ` (${money(saved.avgOrderValue)})` : ''}.`}
-          {' '}Cảnh báo gắn một sản phẩm thì chỉ tính phần giảm vượt nhịp chung của các sản phẩm khác cùng kỳ{saved.controlled ? ` (${fmtInt(saved.controlled)}/${fmtInt(saved.measured)} kế hoạch có đối chứng)` : ''}.</li>
+          <li>Đối soát theo mã đơn từ các phản hồi bằng chứng của cảnh báo đang mở. Tổng này mô tả giá trị đơn liên quan. Muốn xác định thiệt hại cần chứng từ hoàn tiền hoặc chi phí xử lý.</li>
+          <li>Sau khi người thực hiện ghi kết quả, so tỉ lệ khiếu nại, hủy hoặc trả hàng 7 ngày trước và sau trong cùng phạm vi, với ít nhất 30 phản hồi hoặc dòng đơn mỗi bên. Có nhóm so sánh thì trừ thay đổi chung của nhóm. Xem mẫu số tại Nhật ký quyết định.</li>
           <li>Livestream: doanh thu ước tính từ lượt chốt trên bình luận nhân giá trong danh mục phiên; doanh thu lỡ là lượt chốt đến sau khi biến thể đã hết, đã được báo trong phiên.</li>
         </ul>
       </details>

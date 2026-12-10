@@ -404,6 +404,7 @@ function analyzeOrders({ transactions = [], cancellations = [], feedbacks = [], 
   const completedAmounts = [];
   let completedRevenue = 0;
   let cancelledValue = 0;
+  let pricedCancelled = 0;
   let preOrderTotal = 0;
   let preOrderCancelled = 0;
   let normalOrderTotal = 0;
@@ -429,7 +430,7 @@ function analyzeOrders({ transactions = [], cancellations = [], feedbacks = [], 
     }
 
     if (o.isCancelled) {
-      if (o.amount) cancelledValue += o.amount;
+      if (o.amount) { cancelledValue += o.amount; pricedCancelled += 1; }
     } else {
       if (o.returned) returnOrders += 1;
       if (o.state === 'completed') {
@@ -460,10 +461,12 @@ function analyzeOrders({ transactions = [], cancellations = [], feedbacks = [], 
     cancelRate: totalOrders ? Number((cancelDocs.length / totalOrders).toFixed(4)) : 0,
     returnOrders,
     returnWilson: wilsonCI(returnOrders, activeDocs.length),
-    completedRevenue: Math.round(completedRevenue),
+    completedRevenue: completedAmounts.length ? Math.round(completedRevenue) : null,
+    pricedCompleted: completedAmounts.length,
     avgOrderValue,
     medianOrderValue,
-    cancelledValue: Math.round(cancelledValue),
+    cancelledValue: pricedCancelled ? Math.round(cancelledValue) : null,
+    pricedCancelled,
     preOrders: {
       total: preOrderTotal,
       cancelled: preOrderCancelled,
@@ -1005,6 +1008,8 @@ module.exports = {
   CANCEL_GROUP_ORDER,
   wilsonCI,
   classifyOrderStatus,
+  linesOfOrder,
+  hasReturn,
   classifyCancelGroup,
   parseCancelReason,
   computeLiveUplift,

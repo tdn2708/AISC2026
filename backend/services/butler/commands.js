@@ -36,6 +36,11 @@ function parseCommand(text, now = new Date()) {
 
   if (!f) return { type: 'help' };
 
+  const refCommand = /^(xem|duyet|xac nhan) (r[0-9a-f]{10})$/.exec(f);
+  if (refCommand) return { type: { xem: 'ref_detail', duyet: 'ref_accept', 'xac nhan': 'confirm' }[refCommand[1]], ref: refCommand[2].toUpperCase() };
+  const assignment = /^giao (r[0-9a-f]{10}) cho (.+?) trước (\d{4}-\d{2}-\d{2})$/iu.exec(stripped);
+  if (assignment) return { type: 'ref_assign', ref: assignment[1].toUpperCase(), owner: assignment[2].trim(), due: assignment[3] };
+
   // 1. Trợ giúp
   if (/^(?:giup|tro giup|huong dan|lenh|help|\/help|\?)$/.test(f)) {
     return { type: 'help' };

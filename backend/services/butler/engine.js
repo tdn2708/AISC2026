@@ -1,3 +1,4 @@
+const { incidentRef, alertPath } = require('./incident_ref');
 /**
  * LÕI XỬ LÝ LỆNH VÀ CÂU HỎI CỦA QUẢN GIA (engine)
  * ==================================================================
@@ -79,19 +80,6 @@ async function buildTaskItems(db, ws, ctx) {
   const alerts = (await pendingAlerts(db, ctx)).slice(0, 5);
   const inboxRaw = await buildInboxItems(db, ws, ctx);
   const inboxSorted = [...inboxRaw].sort((a, b) => (SEV_RANK[b.severity] || 1) - (SEV_RANK[a.severity] || 1));
-  let riskById = new Map();
-  try {
-    const { detectAlertsCached, buildRecommendationsCached } = require('../work_items');
-    const decisions = await db.collection('recommendation_log').find({}).toArray();
-    const built = buildRecommendationsCached(ctx, {}, {}, detectAlertsCached(ctx, {}), decisions);
-    riskById = new Map(built.recommendations.map((r) => {
-      const rev = r.dataProfile?.revenue;
-      return [r.alertId, rev?.measurable ? (rev.extrapolatedVnd || rev.atRiskVnd || 0) : 0];
-    }));
-  } catch {
-    // thiếu doanh thu thì danh sách vẫn đủ việc
-  }
-
   const combined = [];
   for (const a of alerts) {
     const title = a.title + (a.productName ? ` trên ${a.productName}` : '');
@@ -101,8 +89,9 @@ async function buildTaskItems(db, ws, ctx) {
       severity: fromAlertSeverity(a.severity),
       title,
       why: stripTitlePrefix(title, a.summary || ''),
-      riskVnd: riskById.get(a.id) || null,
-      to: '/risk'
+      riskVnd: a.recommendation?.dataProfile?.revenue?.atRiskVnd || null,
+      ref: incidentRef(ws, a.id),
+      to: alertPath(a.id, ws)
     });
   }
   for (const it of inboxSorted) {
@@ -114,7 +103,8 @@ async function buildTaskItems(db, ws, ctx) {
       severity: it.severity || 'medium',
       title: it.title,
       why: stripTitlePrefix(it.title, it.why || ''),
-      to: it.actions?.[0]?.to || '/dashboard'
+      ref: isOrderAlert ? incidentRef(ws, it.alertId) : null,
+      to: isOrderAlert ? alertPath(it.alertId, ws) : it.actions?.[0]?.to || '/dashboard'
     });
   }
   return combined.slice(0, 8).map((it, idx) => ({ ...it, n: idx + 1 }));
@@ -135,7 +125,8 @@ async function handle({ authDb, workspaces, user, link: initialLink, text, chann
   const link = initialLink || (await store.getLink(authDb, user._id));
   // Khóa kho của chính tài khoản: shop thường là kho riêng 't_...', tài khoản mẫu là kho chung
   const ws = require('../tenants').keyFor(user, (workspace || link?.settings?.workspace) === 'demo' ? 'demo' : 'real');
-  const db = workspaces[ws] || workspaces.real || workspaces.demo;
+  const db = workspaces[ws];
+  if (!db) return { kind: 'info', text: 'Chưa mở được kho dữ liệu của tài khoản.' };
   const wsLabel = workspaceLabel(ws);
   const baseAppUrl = appUrl();
 
@@ -182,7 +173,7 @@ async function handle({ authDb, workspaces, user, link: initialLink, text, chann
 
         const lines = [
           `Việc đang chờ ở kho ${wsLabel}, ${items.length.toLocaleString('vi-VN')} việc:`,
-          ...items.map((it) => `${it.n}. [${severityWord(it.severity)}] ${it.title}${it.riskVnd ? `, rủi ro ${vndWords(it.riskVnd)}` : ''}`),
+          ...items.map((it) => `${it.n}. [${severityWord(it.severity)}] ${it.title}${it.riskVnd ? `, giá trị đơn đối soát ${vndWords(it.riskVnd)}` : ''}`),
           'Nhắn "xem <số>" để xem kế hoạch, "duyệt <số>" để chấp nhận.'
         ];
         return {
@@ -192,6 +183,39 @@ async function handle({ authDb, workspaces, user, link: initialLink, text, chann
         };
       }
 
+      case 'ref_detail':
+      case 'ref_accept':
+      case 'ref_assign': {
+        const ctx = await withTimeout(getContext(db), 20000, 'Tính số liệu');
+        const active = [...await pendingAlerts(db, ctx), ...await require('../order_alerts').pendingOrderAlerts(db, ctx)];
+        const decisions = await db.collection('recommendation_log').find({}).toArray();
+        const ids = [...new Set([...active.map((a) => a.id), ...decisions.map((d) => d.alertId)])]
+          .filter((id) => incidentRef(ws, id) === cmd.ref);
+        if (ids.length !== 1) return { kind: 'info', text: 'Mã này không còn trong kho đang chọn.' };
+        const alertId = ids[0];
+        const alert = active.find((a) => a.id === alertId);
+        const decision = decisions.find((d) => d.alertId === alertId);
+        const title = alert?.title || decision?.snapshot?.title || alertId;
+        const steps = alert?.recommendation?.steps || alert?.steps || [];
+        const url = baseAppUrl + (decision ? '/risk?tab=log&workspace=' + (ws === 'demo' ? 'demo' : 'real') + '&alert=' + encodeURIComponent(alertId) : alertPath(alertId, ws));
+        if (cmd.type === 'ref_detail') return { kind: 'detail', text: [
+          title, alert?.summary || alert?.why, steps[0]?.text,
+          decision ? (decision.work ? `Phụ trách: ${decision.work.owner} · hạn ${decision.work.due}` : 'Đã ghi quyết định.') : `Nhắn “duyệt ${cmd.ref}” để chấp nhận kế hoạch.`, url
+        ].filter(Boolean).join('\n') };
+        if (cmd.type === 'ref_assign') {
+          if (decision?.decision !== 'ACCEPTED' || decision.work) return { kind: 'info', text: 'Chỉ giao kế hoạch đã duyệt và đang chờ phân công.' };
+          const step = decision.snapshot?.step;
+          if (!step) return { kind: 'info', text: `Mở nhật ký để ghi việc cụ thể: ${url}` };
+          const prompt = `Giao “${step}” cho ${cmd.owner}, hạn ${cmd.due}? Nhắn “xác nhận ${cmd.ref}”.`;
+          await store.setPending(authDb, user._id, { action: 'assign', workspace: ws, args: { ref: cmd.ref, alertId, owner: cmd.owner, due: cmd.due, step }, prompt });
+          return { kind: 'confirm', text: prompt };
+        }
+        if (!alert || decision || !steps.length) return { kind: 'info', text: `Kiểm tra trạng thái kế hoạch: ${url}` };
+        const prompt = `Chấp nhận “${title}”? Nhắn “xác nhận ${cmd.ref}” trong 5 phút.`;
+        await store.setPending(authDb, user._id, { action: 'accept', workspace: ws, prompt, args: { ref: cmd.ref, alertId, title,
+          actionIds: steps.map((s) => s.actionId).filter(Boolean), snapshot: { title, productName: alert.productName, severity: alert.severity, step: steps[0].text } } });
+        return { kind: 'confirm', text: prompt };
+      }
       case 'detail': {
         const list = validLastList(link);
         if (!list) {
@@ -205,7 +229,8 @@ async function handle({ authDb, workspaces, user, link: initialLink, text, chann
           };
         }
         const listWs = list.workspace === 'demo' ? 'demo' : require('../tenants').keyFor(user, 'real');
-        const listDb = workspaces[listWs] || db;
+        const listDb = workspaces[listWs];
+        if (!listDb) return { kind: 'info', text: 'Kho của danh sách này chưa sẵn sàng.' };
 
         if (item.kind === 'alert') {
           const ctx = await withTimeout(getContext(listDb), 20000, 'Tính số liệu');
@@ -254,7 +279,8 @@ async function handle({ authDb, workspaces, user, link: initialLink, text, chann
         }
 
         const listWs = list.workspace === 'demo' ? 'demo' : require('../tenants').keyFor(user, 'real');
-        const listDb = workspaces[listWs] || db;
+        const listDb = workspaces[listWs];
+        if (!listDb) return { kind: 'info', text: 'Kho của danh sách này chưa sẵn sàng.' };
         const ctx = await withTimeout(getContext(listDb), 20000, 'Tính số liệu');
         const found = await findAnyPendingAlert(listDb, ctx, item.id);
         const steps = found?.recommendation?.steps || found?.steps || [];
@@ -271,6 +297,7 @@ async function handle({ authDb, workspaces, user, link: initialLink, text, chann
             scopeKey: found?.recommendation?.scopeKey || found?.modelKey || null,
             snapshot: {
               title: found?.title || item.title,
+              step: found?.recommendation?.steps?.[0]?.text || found?.steps?.[0]?.text,
               productName: found?.productName || null,
               severity: found?.severity || 'High'
             }
@@ -309,7 +336,8 @@ async function handle({ authDb, workspaces, user, link: initialLink, text, chann
         }
 
         const listWs = list.workspace === 'demo' ? 'demo' : require('../tenants').keyFor(user, 'real');
-        const listDb = workspaces[listWs] || db;
+        const listDb = workspaces[listWs];
+        if (!listDb) return { kind: 'info', text: 'Kho của danh sách này chưa sẵn sàng.' };
         const ctx = await withTimeout(getContext(listDb), 20000, 'Tính số liệu');
         const found = await findAnyPendingAlert(listDb, ctx, item.id);
         const steps = found?.recommendation?.steps || found?.steps || [];
@@ -327,6 +355,7 @@ async function handle({ authDb, workspaces, user, link: initialLink, text, chann
             scopeKey: found?.recommendation?.scopeKey || found?.modelKey || null,
             snapshot: {
               title: found?.title || item.title,
+              step: found?.recommendation?.steps?.[0]?.text || found?.steps?.[0]?.text,
               productName: found?.productName || null,
               severity: found?.severity || 'High'
             }
@@ -364,11 +393,16 @@ async function handle({ authDb, workspaces, user, link: initialLink, text, chann
       }
 
       case 'confirm': {
-        const pending = await store.takePending(authDb, user._id);
+        const pending = await store.takePending(authDb, user._id, cmd.ref);
         if (!pending) {
           return { text: 'Không có lệnh nào đang chờ xác nhận.', kind: 'info' };
         }
-        const targetDb = workspaces[pending.workspace] || db;
+        const targetDb = pending.workspace === ws && workspaces[ws];
+        if (!targetDb) return { kind: 'info', text: 'Kho dữ liệu đã thay đổi. Mở lại việc cần xử lý.' };
+        if (pending.action === 'assign') {
+          await require('../execution').updateExecution(targetDb, { ...pending.args, action: 'assign' }, user.name || String(user._id));
+          return { kind: 'recorded', text: `Đã giao cho ${pending.args.owner}, hạn ${pending.args.due}. Ghi kết quả tại ${baseAppUrl}/risk?tab=log&workspace=${ws === 'demo' ? 'demo' : 'real'}&alert=${encodeURIComponent(pending.args.alertId)}` };
+        }
 
         if (pending.action === 'accept' || pending.action === 'dismiss') {
           const decision = pending.action === 'accept' ? 'ACCEPTED' : 'DISMISSED';
@@ -380,7 +414,7 @@ async function handle({ authDb, workspaces, user, link: initialLink, text, chann
           });
           if (decision === 'ACCEPTED') {
             return {
-              text: `Đã ghi: chấp nhận kế hoạch "${pending.args.title}". Hệ thống nhắc theo dõi lại ngày ${viDate(r.followUpAt)}.`,
+              text: pending.args.ref ? `Đã duyệt. Nhắn “giao ${pending.args.ref} cho <tên> trước YYYY-MM-DD” để phân công.` : `Đã ghi: chấp nhận kế hoạch "${pending.args.title}". Hệ thống nhắc theo dõi lại ngày ${viDate(r.followUpAt)}.`,
               kind: 'recorded'
             };
           }
@@ -594,6 +628,7 @@ async function handle({ authDb, workspaces, user, link: initialLink, text, chann
         kind: 'error'
       };
     }
+    if (e.status === 400 || e.status === 409) return { kind: 'info', text: e.message };
     console.error('[QUẢN GIA]', cmd.type, e.message);
     return {
       text: 'Quản gia gặp lỗi khi làm việc này. Thử lại sau ít phút.',

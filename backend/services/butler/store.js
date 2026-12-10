@@ -325,7 +325,7 @@ async function setPending(authDb, userId, { action, args = {}, workspace = 'real
     _id: id,
     action,
     args,
-    workspace: workspace === 'demo' ? 'demo' : 'real',
+    workspace,
     prompt: String(prompt || ''),
     createdAt: now,
     expiresAt: new Date(now.getTime() + 5 * 60 * 1000)
@@ -339,10 +339,11 @@ async function setPending(authDb, userId, { action, args = {}, workspace = 'real
 }
 
 /** Lấy và xóa nguyên tử lệnh đang chờ xác nhận nếu còn hạn */
-async function takePending(authDb, userId) {
+async function takePending(authDb, userId, ref) {
   const id = String(userId);
   const res = await authDb.collection('butler_pending').findOneAndDelete({
     _id: id,
+    'args.ref': ref || { $exists: false },
     expiresAt: { $gt: new Date() }
   });
   return unwrapFindAndModify(res);

@@ -1,3 +1,4 @@
+import ExecutionForm from './ExecutionForm';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
@@ -93,7 +94,7 @@ const Detail = ({ alert, rec, status, saving, onAccept, onDismiss, onEvidence })
       </>
     ],
     ['Bộ phận phụ trách', alert.owner || '—'],
-    ['Doanh thu chịu rủi ro', rec?.dataProfile?.slots?.revenue || 'Chưa đủ dữ liệu đơn hàng để tính']
+    ['Giá trị đơn đối soát', rec?.dataProfile?.slots?.revenue || 'Chưa đủ dữ liệu đơn hàng để tính']
   ];
 
   return (
@@ -283,7 +284,7 @@ const Effect = ({ e }) => {
   if (e.status === 'pending') {
     return <span className="text-ink-lo">Còn {e.daysLeft} ngày nữa mới đủ 7 ngày để đo</span>;
   }
-  if (e.change == null || e.enough === false) return <span className="text-ink-lo">Chưa đủ phản hồi để so (trước {fmtInt(e.before?.n)}, sau {fmtInt(e.after?.n)})</span>;
+  if (e.change == null || e.enough === false) return <span className="text-ink-lo">Chưa đủ {e.unit || 'phản hồi'} để so (trước {fmtInt(e.before?.n)}, sau {fmtInt(e.after?.n)})</span>;
   // Có đối chứng (sản phẩm khác cùng kỳ) thì đánh giá theo phần thay đổi đã trừ nhịp chung
   const delta = e.control ? e.adjustedChange : e.change;
   const better = delta < -0.0005;
@@ -294,32 +295,32 @@ const Effect = ({ e }) => {
     <span className="inline-flex flex-col">
       <span className={`inline-flex items-center gap-1 font-semibold ${better ? 'text-ok' : worse ? 'text-crit' : 'text-ink-mid'}`}>
         <Icon size={14} aria-hidden="true" />
-        từ {pctSmart(e.before.rate)} sang {pctSmart(e.after.rate)}
+        {fmtInt(e.before.hits)}/{fmtInt(e.before.n)} ({pctSmart(e.before.rate)}) → {fmtInt(e.after.hits)}/{fmtInt(e.after.n)} ({pctSmart(e.after.rate)})
       </span>
       <span className="text-xs text-ink-lo">
         {e.control
-          ? <>Sản phẩm khác cùng kỳ: {pctSmart(e.control.before.rate)} sang {pctSmart(e.control.after.rate)}. {better ? `Giảm nhờ việc đã làm ${pts(delta)}` : worse ? `Tăng hơn nhịp chung ${pts(delta)}` : 'Không khác nhịp chung'}</>
-          : <>{better ? 'Giảm' : worse ? 'Tăng' : 'Gần như không đổi'}, trên {fmtInt(e.before.n)} và {fmtInt(e.after.n)} phản hồi</>}
+          ? <>Sản phẩm khác cùng kỳ: {pctSmart(e.control.before.rate)} sang {pctSmart(e.control.after.rate)}. {better ? `Giảm so với nhóm đối chứng ${pts(delta)}` : worse ? `Tăng hơn nhịp chung ${pts(delta)}` : 'Không khác nhịp chung'}</>
+          : <>{better ? 'Giảm' : worse ? 'Tăng' : 'Gần như không đổi'}, trên {fmtInt(e.before.n)} và {fmtInt(e.after.n)} {e.unit || 'phản hồi'}</>}
       </span>
     </span>
   );
 };
 
 /** Nhật ký quyết định: mới nhất trước */
-const DecisionLog = () => {
+const DecisionLog = ({ focus }) => {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     axios
-      .get('/decisions')
+      .get('/decisions', { params: focus ? { alert: focus } : {} })
       .then((r) => setRows(r.data?.decisions || []))
       .catch(() => setError('Không tải được nhật ký quyết định. Tải lại trang, hoặc kiểm tra mạng.'));
-  }, []);
+  }, [focus]);
 
   if (error) return <GlassPanel><EmptyState variant="error" title="Không tải được" description={error} /></GlassPanel>;
   if (!rows) return <Skeleton as="div" className="h-64 rounded-surf bg-raised" />;
-  if (!rows.length) {
+  if (!rows.length || (focus && !rows.some((d) => d.alertId === focus))) {
     return (
       <GlassPanel>
         <EmptyState title="Chưa có quyết định nào" description="Quyết định chấp nhận hay bỏ qua đề xuất sẽ ghi ở đây." />
@@ -330,7 +331,7 @@ const DecisionLog = () => {
   return (
     <GlassPanel tone="strong" className="overflow-hidden">
       <p className="border-b border-line-soft px-5 py-3 text-xs leading-relaxed text-ink-lo">
-        Hiệu quả: tỉ lệ khiếu nại vấn đề đó 7 ngày trước và sau khi chấp nhận. Cảnh báo gắn một sản phẩm thì đã trừ thay đổi chung của các sản phẩm khác cùng kỳ.
+        So sánh tỉ lệ trong 7 ngày trước và 7 ngày sau khi ghi nhận hoàn thành. Cảnh báo gắn một sản phẩm thì đã trừ thay đổi chung của các sản phẩm khác cùng kỳ.
       </p>
       <div className="paper mx-3 mb-3"><div className="table-responsive">
         <table className="data-table">
@@ -340,12 +341,12 @@ const DecisionLog = () => {
               <th>Vấn đề</th>
               <th>Quyết định</th>
               <th>Người quyết</th>
-              <th>Lý do bỏ qua</th>
+              <th>Thực hiện hoặc lý do bỏ qua</th>
               <th>Hiệu quả sau 7 ngày</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((d) => (
+            {(focus ? rows.filter((d) => d.alertId === focus) : rows).map((d) => (
               <tr key={`${d.alertId}-${d.at}`}>
                 <td className="tabular-nums whitespace-nowrap text-ink-mid">{fmtDateTime(d.at)}</td>
                 <td>
@@ -360,8 +361,8 @@ const DecisionLog = () => {
                   )}
                 </td>
                 <td className="whitespace-nowrap">{d.by}</td>
-                <td className="text-ink-mid">{d.decision === 'DISMISSED' ? d.reason || '—' : '—'}</td>
-                <td><Effect e={d.effect} /></td>
+                <td className="text-ink-mid"><ExecutionForm decision={d} onSaved={(work) => setRows((old) => old.map((r) => r.alertId === d.alertId ? { ...r, work } : r))} /></td>
+                <td>{d.decision === 'DISMISSED' ? '—' : !d.work?.completedAt ? 'Chờ thực hiện' : d.effect ? <><p className="text-xs text-ink-mid">{d.effect.source || 'Tỉ lệ khiếu nại trong phản hồi'}</p><Effect e={d.effect} /></> : 'Chưa có kỳ đo phù hợp'}</td>
               </tr>
             ))}
           </tbody>
@@ -445,7 +446,7 @@ const RiskCenter = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, sorted]);
-  const selected = visible.find((a) => a.id === selectedId) || visible[0] || null;
+  const selected = selectedId ? visible.find((a) => a.id === selectedId) : visible[0];
   const detailRef = useRef(null);
   // Màn mở đầu duy nhất: dòng nghiêm trọng nhất hiện trước, các dòng còn lại hiện theo sau một nhịp
   const listRef = useRef(null);
@@ -501,7 +502,7 @@ const RiskCenter = () => {
       />
 
       {tab === 'log' ? (
-        <DecisionLog />
+        <DecisionLog focus={selectedId} />
       ) : (
         <>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -533,6 +534,7 @@ const RiskCenter = () => {
                 ))}
               </ul>
 
+              {selectedId && !selected && <EmptyState title="Cảnh báo này đã ra khỏi danh sách hiện tại" description="Mở nhật ký quyết định để kiểm tra việc đã giao." />}
               {selected && (
                 <div ref={detailRef} className="lg:sticky lg:top-[calc(var(--topbar-h,5rem)+var(--filter-h,0px))]">
                   <Detail

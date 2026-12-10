@@ -42,7 +42,7 @@ export const useDecisions = (initial = {}) => {
         actionIds: rec?.steps?.map((st) => st.actionId) ?? [],
         scopeKey: rec?.scopeKey,
         by: currentUser(),
-        snapshot: { title: alertTitle(alert), productName: alert.productName || null, severity: alert.severity }
+        snapshot: { title: alert.title || alertTitle(alert), step: rec?.steps?.[0]?.text, productName: alert.productName || null, severity: alert.severity }
       });
       setStates((s) => ({ ...s, [alert.id]: decision }));
       return true;

@@ -207,40 +207,29 @@ function profileDimension(dim, evidence, baseline) {
  * con số đầy đủ sẽ dẫn tới quyết định sai về mức ưu tiên.
  */
 function estimateRevenueAtRisk(evidence, transactions) {
-  if (!transactions || !transactions.length) {
-    return { atRiskVnd: 0, matchedOrders: 0, coverage: 0, isLowerBound: true, measurable: false };
-  }
-
-  const byOrder = new Map(transactions.map((t) => [String(t.orderId), t]));
-  let sum = 0;
-  let matched = 0;
-
+  const byOrder = transactions instanceof Map ? transactions : new Map(
+    (transactions || []).filter((t) => t.orderId != null).map((t) => [String(t.orderId), t])
+  );
+  const orders = new Map();
+  let linked = 0;
   for (const f of evidence) {
-    if (!f.orderId) continue;
-    const txn = byOrder.get(String(f.orderId));
-    if (!txn) continue;
-    matched += 1;
-    sum += Number(txn.amount) || 0;
+    const id = f?.orderId == null ? '' : String(f.orderId);
+    const row = byOrder.get(id);
+    if (!row || row.amount == null || row.amount === '' || !Number.isFinite(Number(row.amount)) || Number(row.amount) <= 0) continue;
+    linked += 1;
+    orders.set(id, { orderId: id, amount: Number(row.amount), orderedAt: row.orderedAt || null });
   }
-
-  const withOrderId = evidence.filter((f) => f.orderId).length;
-  const coverage = evidence.length ? withOrderId / evidence.length : 0;
-
-  // Ngoại suy sang phần bằng chứng không đối soát được, chỉ khi đã đối
-  // soát được ít nhất một phần ba — dưới mức đó phép ngoại suy dựa trên
-  // quá ít đơn và con số trở thành đoán mò.
-  const avgTicket = matched ? sum / matched : 0;
-  const extrapolated =
-    coverage >= 0.33 ? Math.round(avgTicket * evidence.length) : Math.round(sum);
-
+  const total = [...orders.values()].reduce((sum, row) => sum + row.amount, 0);
   return {
-    atRiskVnd: Math.round(sum),
-    extrapolatedVnd: extrapolated,
-    avgTicketVnd: Math.round(avgTicket),
-    matchedOrders: matched,
-    coverage: Number(coverage.toFixed(3)),
-    isLowerBound: coverage < 1,
-    measurable: matched > 0
+    atRiskVnd: Math.round(total),
+    matchedOrders: orders.size,
+    orders: [...orders.values()],
+    evidenceCount: evidence.length,
+    unmatched: evidence.length - linked,
+    avgTicketVnd: orders.size ? Math.round(total / orders.size) : null,
+    coverage: evidence.length ? linked / evidence.length : 0,
+    isLowerBound: linked < evidence.length,
+    measurable: orders.size > 0
   };
 }
 

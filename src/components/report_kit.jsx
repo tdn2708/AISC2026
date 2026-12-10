@@ -197,9 +197,9 @@ export function buildTakeaways(recommendations = [], limit = 4) {
     if (r.evidence?.affectedCustomers) {
       impact.push(`${fmtInt(r.evidence.affectedCustomers)} khách hàng bị ảnh hưởng`);
     }
-    const money = rev.measurable ? fmtVnd(rev.extrapolatedVnd || rev.atRiskVnd) : null;
+    const money = rev.measurable ? fmtVnd(rev.atRiskVnd) : null;
     if (money) {
-      impact.push(`giá trị đơn liên quan ${money}${rev.isLowerBound ? ' trở lên' : ''}`);
+      impact.push(`giá trị đơn liên quan ${money} (${fmtInt(rev.matchedOrders)} đơn đối soát)`);
     }
     if (st.currentRate != null && st.baselineRate != null) {
       // Tỉ lệ dưới 1% giữ 2 chữ số, để 0,04% không thành "0,0%"

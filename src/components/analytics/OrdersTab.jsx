@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { ChevronDown, TriangleAlert, CalendarCheck2 } from 'lucide-react';
 import { GlassPanel, PanelHeader, Stat, Badge, Button, ChartTooltip, EmptyState } from '../ui';
@@ -52,6 +52,7 @@ function buildHeadline(summary, cancelGroups) {
 
 const OrdersTab = ({ data }) => {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const reduced = useReducedMotion();
   const [showStats, setShowStats] = useState(false);
   const [showAllModels, setShowAllModels] = useState(false);
@@ -69,6 +70,8 @@ const OrdersTab = ({ data }) => {
   }
 
   const { summary, cancelGroups = [], repurchase, byModel = [], byTag = [], saleDays = [], handover, nextSalePlan, cancelModel, limitations = [] } = data;
+  const alertId = params.get('alert');
+  const selectedAlert = data.alerts?.find((a) => a.id === alertId);
   const biggestSale = saleDays[0] || null;
   const maxGroupLines = cancelGroups.reduce((m, g) => Math.max(m, g.lines), 0);
   const visibleModels = showAllModels ? byModel : byModel.slice(0, 15);
@@ -83,6 +86,11 @@ const OrdersTab = ({ data }) => {
 
   return (
     <div className="flex flex-col gap-6">
+      {alertId && <GlassPanel className="p-5" tone="strong">
+        <p className="text-sm text-ink-mid">Cảnh báo đơn hàng</p>
+        <h2 className="mt-1 text-heading font-semibold text-ink-hi">{selectedAlert?.title || 'Cảnh báo đã ra khỏi kỳ phân tích'}</h2>
+        {selectedAlert && <p className="mt-2 text-ink-mid">{selectedAlert.why}</p>}
+      </GlassPanel>}
       {/* Khối 1: Câu tóm tắt và chỉ số chính */}
       <GlassPanel tone="strong" className="p-6">
         <p className="text-display font-semibold text-ink-hi">{buildHeadline(summary, cancelGroups)}</p>
@@ -95,12 +103,12 @@ const OrdersTab = ({ data }) => {
           <Stat
             label="Đơn bị hủy"
             value={fmtRate(summary.cancelRate, 1)}
-            sub={`${fmtInt(summary.cancelledOrders)} đơn, giá trị ${fmtVnd(summary.cancelledValue)}`}
+            sub={`${fmtInt(summary.cancelledOrders)} đơn · ${fmtVnd(summary.cancelledValue)} trên ${fmtInt(summary.pricedCancelled)} đơn có giá trị`}
           />
           <Stat
-            label="Doanh thu đơn xong"
+            label="Giá trị đơn hoàn tất"
             value={fmtVnd(summary.completedRevenue)}
-            sub={summary.avgOrderValue ? `trung bình ${fmtInt(summary.avgOrderValue)} đ, trung vị ${fmtInt(summary.medianOrderValue)} đ` : '—'}
+            sub={`${fmtInt(summary.pricedCompleted)}/${fmtInt(summary.completedOrders)} đơn có giá trị · trước đối soát hoàn tiền và phí`}
           />
           <Stat
             label="Trả hàng hoặc hoàn tiền"

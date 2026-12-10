@@ -15,8 +15,8 @@ export const WORKSPACES = {
 };
 
 export const getWorkspace = () => {
-  const ws = readStorage('workspace', 'demo');
-  return WORKSPACES[ws] ? ws : 'demo';
+  const ws = readStorage('workspace', 'real');
+  return WORKSPACES[ws] ? ws : 'real';
 };
 
 /**
@@ -27,6 +27,16 @@ export const getWorkspace = () => {
 const WRITE_KEY = import.meta.env.VITE_WRITE_KEY;
 
 export const applyWorkspaceHeader = () => {
+  const url = new URL(window.location.href);
+  const linked = url.searchParams.get('workspace');
+  if (linked === 'real' || linked === 'demo') {
+    if (getWorkspace() !== linked) {
+      writeStorage('workspace', linked);
+      writeStorage('sourceFilter', 'All');
+    }
+    url.searchParams.delete('workspace');
+    window.history.replaceState(window.history.state, '', url);
+  }
   axios.defaults.headers.common['X-Workspace'] = getWorkspace();
   if (WRITE_KEY) for (const m of ['post', 'put', 'patch', 'delete']) axios.defaults.headers[m]['X-Write-Key'] = WRITE_KEY;
 };

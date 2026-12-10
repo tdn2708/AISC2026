@@ -70,7 +70,7 @@ function detectAlertsCached(ctx, query, opts = {}) {
 /** recommender.buildAll có ghi nhớ, khóa gồm cả các quyết định đã lưu */
 function buildRecommendationsCached(ctx, query, opts, result, decisions) {
   const decisionSig = decisions
-    .map((d) => `${d.alertId}:${d.decision}:${d.at ? new Date(d.at).getTime() : ''}`)
+    .map((d) => `${d.alertId}:${d.decision}:${d.at ? new Date(d.at).getTime() : ''}:${d.work?.completedAt || ''}`)
     .sort()
     .join(',');
   const key = `build|${ctx.dbName}|${ctx.computedAt}|${filterKey(query)}|${JSON.stringify(opts)}|${decisionSig}`;
@@ -312,12 +312,12 @@ async function recordDecision(db, { alertId, decision, by, reason, actionIds, sc
   // Ảnh chụp vấn đề lúc quyết định: cảnh báo có thể biến mất khỏi danh sách
   // sau vài ngày, nhưng nhật ký quyết định vẫn phải đọc được "đã quyết về cái gì"
   const snap = snapshot && typeof snapshot === 'object'
-    ? { title: clip(snapshot.title), productName: clip(snapshot.productName), severity: clip(snapshot.severity, 20) }
+    ? { title: clip(snapshot.title), step: clip(snapshot.step, 500), productName: clip(snapshot.productName), severity: clip(snapshot.severity, 20) }
     : null;
   const now = new Date();
   const followUpAt = decision === 'ACCEPTED' ? new Date(now.getTime() + 7 * 86400000) : null;
   await db.collection('recommendation_log').updateOne(
-    { alertId },
+    { alertId, work: { $exists: false } },
     {
       $set: {
         alertId,
@@ -338,7 +338,10 @@ async function recordDecision(db, { alertId, decision, by, reason, actionIds, sc
       }
     },
     { upsert: true }
-  );
+  ).catch((err) => {
+    if (err.code === 11000) throw Object.assign(new Error('Quyết định đã được giao thực hiện. Mở nhật ký để theo dõi.'), { status: 409 });
+    throw err;
+  });
   const all = await db.collection('recommendation_log').find({}, { projection: { decision: 1 } }).toArray();
   const accepted = all.filter((d) => d.decision === 'ACCEPTED').length;
   return {

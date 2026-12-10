@@ -2293,7 +2293,7 @@ test('Đề xuất: việc bổ sung dữ liệu tách ra mục riêng; kết qu
   const items = [];
   for (let i = 0; i < 60; i += 1) items.push(mk(at - (i % 7) * day - 1000, i % 3 === 0)); // trước: 1/3 khiếu nại
   for (let i = 0; i < 60; i += 1) items.push(mk(at + (i % 7) * day + 1000, i % 12 === 0)); // sau: 1/12
-  const decisions = [{ alertId: 'Delivery|Late|A|*|x', decision: 'ACCEPTED', at: new Date(at), actionIds: ['ACT_X'] }];
+  const decisions = [{ alertId: 'Delivery|Late|A|*|x', decision: 'ACCEPTED', at: new Date(at - day), work: { completedAt: new Date(at), proof: 'BIENBAN-X' }, actionIds: ['ACT_X'] }];
   const out = rec.learnOutcomes(decisions, items, new Date(at + 10 * day), 7);
   const o = out.get('ACT_X');
   assert.ok(o && o.n === 1 && o.improved === 1 && o.sumRel > 0.5, JSON.stringify(o));
@@ -2306,7 +2306,38 @@ test('Đề xuất: việc bổ sung dữ liệu tách ra mục riêng; kết qu
   assert.strictEqual(learned.components.measuredOutcomes, 1);
 });
 
-test('Giá trị cho shop: doanh thu rủi ro chỉ của cảnh báo chưa xử lý, khiếu nại tránh được đo trước sau, livestream 30 ngày', () => {
+test('Thực hiện: đúng trạng thái, chủ việc, chứng từ và mã xác nhận gắn kho', async () => {
+  const { updateExecution, executionEffect } = require('../services/execution');
+  const { incidentRef } = require('../services/butler/incident_ref');
+  const { parseCommand } = require('../services/butler/commands');
+  const a = incidentRef('real', 'issue');
+  assert.notStrictEqual(a, incidentRef('demo', 'issue'));
+  assert.deepStrictEqual(parseCommand('xác nhận ' + a), { type: 'confirm', ref: a });
+  assert.deepStrictEqual(parseCommand(`giao ${a} cho Hà trước 2026-12-16`), { type: 'ref_assign', ref: a, owner: 'Hà', due: '2026-12-16' });
+  const now = new Date('2026-12-09T01:00:00Z');
+  let lastFilter, lastUpdate;
+  const db = { collection: () => ({
+    updateOne: async (filter, update) => { lastFilter = filter; lastUpdate = update.$set; return { matchedCount: 1 }; },
+    findOne: async () => ({ work: lastUpdate.work })
+  }) };
+  const input = { action: 'assign', alertId: 'issue', owner: 'Hà', step: 'Đối chiếu phiếu giao', due: '2026-12-10' };
+  await assert.rejects(updateExecution(db, { ...input, due: '2026-02-31' }, 'An', now), { status: 400 });
+  await updateExecution(db, input, 'An', now);
+  assert.deepStrictEqual(lastFilter, { alertId: 'issue', decision: 'ACCEPTED', work: { $exists: false } });
+  assert.strictEqual(lastUpdate.work.assignedBy, 'An');
+  await assert.rejects(updateExecution(db, { ...input, action: 'complete', proof: ' ' }, 'Hà', now), { status: 400 });
+  await updateExecution(db, { ...input, action: 'complete', proof: 'BB-14' }, 'Hà', now);
+  assert.deepStrictEqual(lastFilter['work.completedAt'], { $exists: false });
+  assert.strictEqual(lastUpdate['work.completedBy'], 'Hà');
+  const row = { decision: 'ACCEPTED', alertId: 'Orders|RETURN_HIGH|M01|date', work: { completedAt: now, proof: 'BB-14' } };
+  const evidence = [-1, 1].flatMap((offset) => Array.from({ length: 40 }, (_, i) => ({
+    time: +now + offset * 86400000, model: 'M01', cancelled: i >= 35, returned: i < (offset === -1 ? 12 : 4)
+  })));
+  const effect = executionEffect([], row, new Date(+now + 8 * 86400000), evidence);
+  assert.deepStrictEqual([effect.before.n, effect.after.n, effect.before.hits, effect.after.hits], [35, 35, 12, 4]);
+});
+
+test('Giá trị cho shop: chỉ tổng hợp chứng từ, đo sau thực hiện, livestream 30 ngày', () => {
   const { computeValue } = require('../services/value_summary');
   const day = 86400000;
   const now = new Date('2026-11-18T12:00:00Z');
@@ -2322,8 +2353,8 @@ test('Giá trị cho shop: doanh thu rủi ro chỉ của cảnh báo chưa xử
       { status: 'PROPOSED', dataProfile: { revenue: { measurable: false, extrapolatedVnd: 0 } } }
     ],
     decisions: [
-      { alertId: 'Delivery|Late|A|*|x', decision: 'ACCEPTED', at: new Date(at) },
-      { alertId: 'Delivery|Late|A|*|y', decision: 'ACCEPTED', at: new Date(now.getTime() - 2 * day) },
+      { alertId: 'Delivery|Late|A|*|x', decision: 'ACCEPTED', at: new Date(at - day), work: { completedAt: new Date(at), proof: 'BB-01' } },
+      { alertId: 'Delivery|Late|A|*|y', decision: 'ACCEPTED', at: new Date(at), work: { completedAt: new Date(now.getTime() - 2 * day), proof: 'BB-02' } },
       { alertId: 'Delivery|Late|A|*|z', decision: 'ACCEPTED', at: new Date(now.getTime() - 60 * day) }
     ],
     items,
@@ -2335,12 +2366,9 @@ test('Giá trị cho shop: doanh thu rủi ro chỉ của cảnh báo chưa xử
     now,
     cadenceDays: 7
   });
-  assert.deepStrictEqual(v.atRisk, { amount: 5000000, alerts: 1, lowerBound: true }, 'chỉ cảnh báo chưa xử lý và đo được tiền');
-  assert.strictEqual(v.saved.measured, 1);
-  assert.strictEqual(v.saved.pending, 1, 'quyết định 2 ngày trước chưa đủ 7 ngày đo');
-  assert.strictEqual(v.saved.complaintsAvoided, 15, '(20/60 - 5/60) x 60 = 15 khiếu nại');
-  assert.strictEqual(v.saved.avgOrderValue, 300000);
-  assert.strictEqual(v.saved.amount, 4500000);
+  assert.strictEqual(v.atRisk.amount, null);
+  assert.strictEqual(v.atRisk.alerts, 2);
+  assert.deepStrictEqual(v.saved, { measured: 1, improved: 1, pending: 1, awaitingExecution: 1 });
   assert.deepStrictEqual(v.live, { sessions: 1, orders: 0, revenue: 12000000, lostFlagged: 900000, actionsDone: 1 });
 });
 
@@ -2353,11 +2381,14 @@ test('Giá trị cho shop: phản hồi nằm trong hai cảnh báo chỉ đư�
       { status: 'PROPOSED', dataProfile: { revenue: rev(4000000) }, evidence: { evidenceIds: ['c', 'd'] } },
       { status: 'PROPOSED', dataProfile: { revenue: rev(6000000) }, evidence: { evidenceIds: ['d', 'e', 'f'] } }
     ],
+    items: [{ _id: 'a', orderId: 'X' }, { _id: 'b', orderId: 'X' }, { _id: 'c', orderId: 'Y' }, { _id: 'd', orderId: 'Z' }],
+    transactions: [{ orderId: 'X', amount: 100 }, { orderId: 'Y', amount: 200 }, { orderId: 'Z', amount: null }],
     now: new Date('2026-11-18T12:00:00Z')
   });
-  // 10 triệu (a-d) + 6 triệu x 2/3 (e, f mới) ; cảnh báo c-d trùng hẳn nên bỏ
-  assert.strictEqual(v.atRisk.amount, 14000000);
-  assert.strictEqual(v.atRisk.alerts, 2);
+  assert.strictEqual(v.atRisk.amount, 300);
+  assert.strictEqual(v.atRisk.alerts, 3);
+  assert.strictEqual(v.atRisk.unmatched, 3);
+  assert.deepStrictEqual(v.atRisk.orders.map((o) => o.orderId), ['X', 'Y']);
 });
 
 test('Hiệu quả quyết định có đối chứng: trừ phần giảm chung của sản phẩm khác cùng kỳ', () => {
@@ -3333,23 +3364,17 @@ testAsync('Tài khoản: băm mật khẩu scrypt có muối riêng, đúng thì
       why: `Lý do chi tiết của sự cố ${i}.`,
       to: '/risk'
     });
-    const m1 = incidents.buildAlertMessage([mk(1, 'critical')], { workspaceLabel: 'Dữ liệu thật', appUrl: 'https://aisc-2026.vercel.app' });
+    const m1 = incidents.buildAlertMessage([{ ...mk(1, 'critical'), ref: 'R0000000001', step: 'Đối chiếu phiếu giao' }], { workspaceLabel: 'Dữ liệu thật', appUrl: 'https://aisc-2026.vercel.app' });
     assert.ok(m1.includes('[Nghiêm trọng] Sự cố số 1'));
-    assert.ok(m1.includes('Nhắn "xem 1" để xem kế hoạch, "duyệt 1" để chấp nhận.'));
+    assert.ok(m1.includes('xem R0000000001'));
+    assert.ok(m1.includes('Đối chiếu phiếu giao'));
     assert.ok(m1.includes('https://aisc-2026.vercel.app/risk'));
-
-    const m3 = incidents.buildAlertMessage([mk(1, 'critical'), mk(2, 'high'), mk(3, 'medium')], { workspaceLabel: 'Dữ liệu thật', appUrl: 'https://aisc-2026.vercel.app' });
-    assert.ok(m3.includes('có 3 việc mới.'));
-    assert.ok(m3.includes('1. [Nghiêm trọng] Sự cố số 1'));
-    assert.ok(m3.includes('3. [Chú ý] Sự cố số 3'));
-    assert.ok(!m3.includes('Còn '));
-
-    const m8 = incidents.buildAlertMessage(Array.from({ length: 8 }, (_, i) => mk(i + 1)), { workspaceLabel: 'Mô phỏng', appUrl: 'https://aisc-2026.vercel.app' });
-    assert.ok(m8.includes('có 8 việc mới.'));
-    assert.ok(m8.includes('6. [Cao] Sự cố số 6'));
-    assert.ok(!m8.includes('7. '));
-    assert.ok(m8.includes('Còn 2 việc nữa, nhắn "việc" để xem.'));
-
+    const m3 = incidents.buildAlertMessage([mk(2), mk(1, 'critical'), mk(3)]);
+    assert.ok(m3.startsWith('[Nghiêm trọng] Sự cố số 1'));
+    assert.ok(m3.includes('Còn 2 việc'));
+    const m8 = incidents.buildAlertMessage(Array.from({ length: 8 }, (_, i) => mk(i + 1)));
+    assert.ok(m8.includes('Còn 7 việc'));
+    assert.ok(!m8.includes('duyệt'));
     for (const msg of [m1, m3, m8]) {
       assert.ok(!/[\u00b7\u2192]|undefined|NaN/.test(msg), `Tin nhắn chứa chuỗi cấm: ${msg}`);
     }
@@ -6135,7 +6160,8 @@ testAsync('B4: cảnh báo đơn Orders|<nhóm>|<mã>|<ngày>, giới hạn 2 m�
     transactions: txns,
     now: new Date('2026-11-12T00:00:00Z')
   });
-  assert.strictEqual(val.atRisk.amount, 5 * 4000000, '5 khách chê bếp từ ICB6920 phải nhân đơn giá mã ICB6920 (4 triệu), không lấy bình quân cả shop');
+  assert.strictEqual(val.atRisk.amount, null, 'Thiếu mã đơn thì không quy phản hồi thành tiền');
+  assert.strictEqual(val.atRisk.unmatched, 5);
 });
 
 test('B7: cancel_model.js tách thời gian 12/11 00:00, không rò rỉ carrier/cancelReason, và chặn hiển thị khi không qua ngưỡng', () => {
@@ -6510,7 +6536,7 @@ test('Tác động: số bán từ file đơn khớp theo mã máy; không có s
   assert.strictEqual(none.rows.length, 0);
 });
 
-test('Giá trị: kế hoạch gắn sản phẩm có số bán quy ra người mua tránh được lỗi, không nhân số đánh giá', () => {
+test('Giá trị: kế hoạch chưa thực hiện không được ghi nhận hiệu quả dù có số bán', () => {
   const vs = require('../services/value_summary');
   const at = new Date('2026-10-01T00:00:00Z');
   const mk = (i, neg, d) => ({ _id: `v${i}`, productName: 'Nồi chiên X', sentiment: neg ? 'Negative' : 'Positive', category: neg ? 'ProductQuality' : 'Other', subCategory: neg ? 'TechnicalDefect' : null, timestamp: new Date(d), trust: { band: 'ACCEPTED', weight: 1 } });
@@ -6519,13 +6545,9 @@ test('Giá trị: kế hoạch gắn sản phẩm có số bán quy ra người 
   for (let i = 0; i < 60; i++) items.push(mk(100 + i, i < 6, at.getTime() + (1 + (i % 25)) * 86400000));
   const decisions = [{ alertId: 'ProductQuality|TechnicalDefect|Nồi chiên X|*|2026-10-01', decision: 'ACCEPTED', at }];
   const out = vs.computeValue({ decisions, items, productSales: [{ name: 'Nồi chiên X', unitsPer30: 100, price: 500000 }], now: new Date('2026-11-05T00:00:00Z'), windowDays: 60, cadenceDays: 28 });
-  assert.strictEqual(out.saved.measured, 1);
-  assert.strictEqual(out.saved.salesBased, 1);
-  assert.strictEqual(out.saved.buyersSparedPer30, 20, '(30% - 10%) x 100 chiếc mỗi 30 ngày');
-  assert.strictEqual(out.saved.valueSparedPer30, 10000000);
-  assert.strictEqual(out.saved.complaintsAvoided, 12, 'cách cũ nhân số đánh giá: 20% x 60 đánh giá sau');
-  const noSales = vs.computeValue({ decisions, items, now: new Date('2026-11-05T00:00:00Z'), windowDays: 60, cadenceDays: 28 });
-  assert.strictEqual(noSales.saved.buyersSparedPer30, null);
+  assert.strictEqual(out.saved.measured, 0);
+  assert.strictEqual(out.saved.awaitingExecution, 1);
+  assert.ok(!Object.hasOwn(out.saved, 'amount'));
 });
 
 test('Trợ lý: hỏi doanh thu mất đi vào tác động kinh doanh, câu có chữ "đánh giá" không bị kéo sang bảng giá', () => {

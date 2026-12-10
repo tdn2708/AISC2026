@@ -402,8 +402,8 @@ const TOOLS = {
         }
         facts.push(`Giả định: ${(im.method?.assumptions || []).join(' ')}`);
       }
-      if (v?.atRisk?.amount) facts.push(`Đơn hàng của khách đang khiếu nại (đứng sau ${num(v.atRisk.alerts)} cảnh báo chưa xử lý): ${money(v.atRisk.amount)}${v.atRisk.lowerBound ? ', con số cận dưới' : ''}.`);
-      if (v?.saved?.buyersSparedPer30) facts.push(`Kế hoạch đã làm giảm lỗi: khoảng ${num(v.saved.buyersSparedPer30)} người mua mỗi 30 ngày tránh được lỗi${v.saved.valueSparedPer30 ? ` (${money(v.saved.valueSparedPer30)} tiền hàng)` : ''}.`);
+      if (v?.atRisk?.amount) facts.push(`Giá trị ${num(v.atRisk.matchedOrders)} đơn đối soát trong cảnh báo đang mở: ${money(v.atRisk.amount)}. ${num(v.atRisk.unmatched)} phản hồi chưa khớp giá trị đơn.`);
+      if (v?.saved?.measured) facts.push(`Có ${num(v.saved.improved)}/${num(v.saved.measured)} việc có tỉ lệ giảm sau khi hoàn thành.`);
       return { title: 'Tác động kinh doanh', facts };
     }
   },

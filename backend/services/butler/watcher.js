@@ -152,6 +152,8 @@ async function runTickInner({ authDb, workspaces, now = new Date() }) {
                   severity: item.severity,
                   title: item.title,
                   why: item.why || '',
+                  ref: item.ref || null,
+                  step: item.step || null,
                   to: item.to || '/dashboard',
                   lastSeenAt: now,
                   resolvedAt: null
@@ -206,44 +208,9 @@ async function runTickInner({ authDb, workspaces, now = new Date() }) {
       const started = Boolean(link.watchStarted && link.watchStarted[ws]);
 
       if (!started) {
-        // Lần đầu tiên canh kho này cho người dùng: không bắn dồn từng sự cố cũ
-        const listItems = open.slice(0, 8).map(toListEntry);
         await authDb.collection('butler_links').updateOne(
-          { _id: link._id },
-          {
-            $set: {
-              [`watchStarted.${ws}`]: now,
-              lastList: { workspace: ws, at: now, items: listItems },
-              updatedAt: now
-            }
-          }
+          { _id: link._id }, { $set: { [`watchStarted.${ws}`]: now, updatedAt: now } }
         );
-
-        if (open.length > 0) {
-          const markOps = open.map((inc) => ({
-            updateOne: {
-              filter: { _id: inc._id },
-              update: {
-                $push: {
-                  notified: { userId: link.userId, severity: inc.severity, at: now }
-                }
-              }
-            }
-          }));
-          await incCol.bulkWrite(markOps, { ordered: false });
-        }
-
-        if (!isMuted) {
-          const text = `Quản gia đã bắt đầu canh kho ${wsLabel}. Đang có ${open.length.toLocaleString('vi-VN')} việc chờ, nhắn "việc" để xem.`;
-          await outbox.enqueue(authDb, {
-            dedupKey: `watch_start|${link.userId}|${ws}`,
-            userId: link.userId,
-            chatId: link.chatId,
-            kind: 'alert',
-            text
-          });
-        }
-        continue;
       }
 
       const pick = open
@@ -295,6 +262,7 @@ async function runTickInner({ authDb, workspaces, now = new Date() }) {
       if (digestEnabled && vnHour >= digestHour && link.lastDigestOn !== vnYmd && !isMuted) {
         // Bản tin là danh sách việc đánh số: lưu như lệnh "việc" để "duyệt 1" chạy ngay
         const tasks = await tasksFor(ws);
+        if (!tasks.length && !open.length && !schedulesByWs[ws]?.length) continue;
         if (tasks.length) await store.saveLastList(authDb, link.userId, { workspace: ws, at: now, items: tasks }).catch(() => {});
         const digestText = buildDigest({
           workspaceLabel: wsLabel,

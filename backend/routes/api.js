@@ -1223,9 +1223,18 @@ router.get('/recommendations', wrap(async (req, res) => {
  * sao. Doanh nghiệp cần đúng thứ này để kiểm toán: hệ thống chỉ đề xuất,
  * và mọi quyết định đều có người chịu trách nhiệm.
  */
+router.post('/decisions/work', wrap(async (req, res) => {
+  const { updateExecution } = require('../services/execution');
+  const actor = req.user?.name || req.user?.email || String(req.user?._id || '');
+  if (!actor) return res.status(401).json({ error: 'Cần đăng nhập để ghi nhận công việc.' });
+  res.json({ work: await updateExecution(req.db, req.body, actor) });
+}));
+
 router.get('/decisions', wrap(async (req, res) => {
   const ctx = await getContext(req.db);
-  const log = await req.db.collection('recommendation_log').find({}).sort({ at: -1 }).limit(200).toArray();
+  const log = await req.db.collection('recommendation_log').find(typeof req.query.alert === 'string' ? { alertId: req.query.alert } : {}).sort({ at: -1 }).limit(200).toArray();
+  const { executionEffect, loadOrderWindows } = require('../services/execution');
+  const orderRows = await loadOrderWindows(req.db, log);
   // Bản ghi cũ chưa có ảnh chụp: thử ghép với cảnh báo hiện tại để lấy tên vấn đề
   const current = new Map(detectAlertsCached(ctx, {}, {}).alerts.map((a) => [a.id, a]));
   res.json({
@@ -1247,7 +1256,9 @@ router.get('/decisions', wrap(async (req, res) => {
         productName: d.snapshot?.productName ?? a?.productName ?? (product && product !== '*' ? product : null),
         severity: d.snapshot?.severity ?? a?.severity ?? null,
         // Tỉ lệ khiếu nại đúng phạm vi cảnh báo, 7 ngày trước và sau khi chấp nhận
-        effect: insights.decisionEffect(ctx.items, d, new Date(), 7, cadenceOf(ctx).windowDays)
+        work: d.work || null,
+        step: d.snapshot?.step || null,
+        effect: executionEffect(ctx.items, d, new Date(), orderRows)
       };
     })
   });
@@ -1473,7 +1484,7 @@ router.post('/reply/draft', llmLimit, wrap(async (req, res) => {
 
 router.post('/recommendations/decision', wrap(async (req, res) => {
   try {
-    const result = await recordDecision(req.db, { ...req.body, via: 'web' });
+    const result = await recordDecision(req.db, { ...req.body, by: req.user?.name || req.user?.email || String(req.user?._id || 'admin'), via: 'web' });
     res.json({ success: true, ...result });
   } catch (e) {
     if (e.status === 400) return res.status(400).json({ error: e.message });
@@ -2131,6 +2142,7 @@ router.get('/orders/insights', wrap(async (req, res) => {
     feedbacks: ctx.items,
     liveSessions
   });
+  body.alerts = require('../services/order_alerts').buildOrderAlerts(body);
   if (orderInsightsMemo.size > 20) orderInsightsMemo.clear();
   orderInsightsMemo.set(ctx.dbName, { key: memoKey, at: Date.now(), body });
   res.json(body);
