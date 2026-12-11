@@ -91,8 +91,8 @@ const Sparkline = ({ points }) => {
 };
 
 // Ô chỉ số là vùng đọc; nút duy nhất là "Cách tính" (cao 32px), không biến cả ô thành nút
-const Metric = ({ label, children, sub, note, extra, bad, onOpen }) => (
-  <div className="relative flex min-w-0 flex-col px-5 py-5 text-left sm:px-6">
+const Metric = ({ label, children, sub, note, extra, bad, onOpen, tone }) => (
+  <div data-metric-tone={tone} className="relative flex min-w-0 flex-col px-5 py-5 text-left sm:px-6">
     {/* Chỉ số xấu: biểu tượng cảnh báo cạnh nhãn (thay sọc đỏ bên trái, F1-05) */}
     <span className="inline-flex items-center gap-1.5 text-base font-medium text-ink-mid">
       {bad && <TriangleAlert size={16} className="shrink-0 text-crit" aria-hidden="true" />}
@@ -174,6 +174,7 @@ const StoreHealth = ({ stats, trend = [], loading, failed, onRetry, countStart =
       <div className="mt-1 grid grid-cols-1 divide-y divide-line-soft md:grid-cols-3 md:divide-x md:divide-y-0">
         <Metric
           label="Khiếu nại trên đơn hàng"
+          tone="blue"
           bad={judge(wcrRel) === 'bad'}
           sub={wcr?.available && <Delta rel={wcrRel} prev={cw.prev} />}
           note={wcr?.available && (hasPrev ? `${upFirst(cw.win)} qua ${fmtPct(cmp?.current?.wcr, 2)}, ${cw.prev} ${fmtPct(cmp?.previous?.wcr, 2)}` : `Trên ${fmtInt(wcr.denominator)} đơn hàng`)}
@@ -198,6 +199,7 @@ const StoreHealth = ({ stats, trend = [], loading, failed, onRetry, countStart =
         </Metric>
         <Metric
           label="Độ tin số liệu"
+          tone="mint"
           bad={health != null && health < 50}
           sub={health != null && <span className="text-sm text-ink-mid">Điểm <span className="font-semibold text-ink-hi"><Counted on={turn >= 3} value={health} /></span>/100</span>}
           note={`${fmtInt(stats?.totalFeedbacks?.valid)} trên ${fmtInt(stats?.totalFeedbacks?.value)} phản hồi được tính`}

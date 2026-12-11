@@ -1,0 +1,89 @@
+/* Chỉ áp dụng trong ứng dụng; landing và auth giữ bố cục riêng. */
+.workspace-shell { --r-surf: 16px; --r-ctrl: 9px; --workspace-wash: var(--workspace-blue-wash); }
+.workspace-shell[data-page-tone='mint'] { --workspace-wash: var(--workspace-mint-wash); }
+.workspace-shell[data-page-tone='warm'] { --workspace-wash: var(--workspace-warm-wash); }
+.workspace-shell :is(.glass, .glass-strong) { box-shadow: var(--workspace-elevation); }
+.workspace-shell .workspace-page-heading { padding: 1.5rem 1.75rem; border-radius: var(--r-surf); background: var(--workspace-wash); border: 1px solid var(--border-soft); }
+.workspace-shell .workspace-page-heading h1 { letter-spacing: -.035em; }
+.workspace-shell .filterbar { border-radius: 12px; }
+/* Khi ghim, nối kín tới thanh trên và lề trang để chữ không lọt qua khe. */
+.workspace-shell .filterbar[data-stuck='true'] { isolation: isolate; border-radius: 0; background: var(--surface-solid); }
+.workspace-shell .filterbar[data-stuck='true']::before {
+  content: '';
+  position: absolute;
+  inset: -1px calc(-1 * var(--main-pr)) -8px calc(-1 * var(--main-pl));
+  z-index: -1;
+  background: var(--surface-solid);
+  border-bottom: 1px solid var(--border-soft);
+  pointer-events: none;
+}
+/* Trong app, hook quản lý một lượt hiện; không chạy lại CSS view-timeline khi cuộn ngược. */
+.workspace-shell .reveal { animation: none; }
+.workspace-shell .data-table tbody tr { transition: background-color 160ms ease-out; }
+.workspace-shell .data-table tbody tr:hover { background: var(--workspace-blue-wash); }
+.workspace-shell [data-surface-tone='mint'] { background: var(--workspace-mint-wash); }
+.workspace-shell [data-surface-tone='warm'] { background: var(--workspace-warm-wash); }
+.workspace-shell [data-surface-tone='blue'] { background: var(--workspace-blue-wash); }
+
+/* Tóm tắt theo theme: xanh lam nhạt ở bản sáng, navy ở bản tối. */
+.workspace-shell .summary-hero { background: var(--surface-solid); border-color: var(--border); }
+.workspace-shell .summary-intro {
+  position: relative;
+  overflow: hidden;
+  background: var(--workspace-feature);
+}
+[data-theme='dark'] .workspace-shell .summary-intro {
+  --text-hi: var(--on-strip);
+  --text-mid: var(--on-strip-mid);
+  --text-lo: var(--on-strip-lo);
+}
+.workspace-shell .summary-intro > :not(.summary-signature) { position: relative; z-index: 1; }
+.workspace-shell .summary-intro #summary-title { max-width: 27ch; line-height: 1.35; }
+.workspace-shell .summary-actions [data-motion-button] { min-height: 44px; padding-block: .5rem; }
+.workspace-shell .summary-actions .summary-primary { color: var(--on-accent); background: var(--accent); }
+.workspace-shell .summary-actions .summary-secondary { color: var(--text-hi); background: var(--surface-solid); border-color: var(--border-field); }
+.workspace-shell .summary-actions .summary-secondary:hover { background: var(--workspace-blue-wash); }
+.workspace-shell .summary-actions .summary-primary:hover { background: var(--accent-hi); }
+[data-theme='dark'] .workspace-shell .summary-actions .summary-primary { color: var(--strip-bg); background: var(--on-strip); }
+[data-theme='dark'] .workspace-shell .summary-actions .summary-secondary { color: var(--on-strip); background: transparent; border-color: var(--on-strip-lo); }
+[data-theme='dark'] .workspace-shell .summary-actions .summary-secondary:hover { background: color-mix(in srgb, var(--on-strip) 10%, transparent); }
+[data-theme='dark'] .workspace-shell .summary-actions .summary-primary:hover { background: var(--on-strip-mid); }
+.workspace-shell .summary-ledger { padding: 1.5rem; background: var(--workspace-blue-wash); }
+.workspace-shell .summary-ledger > :first-child { background: var(--surface-solid); }
+.workspace-shell .summary-priority { flex: 1; background: var(--workspace-blue-wash); }
+.summary-signature { position: absolute; width: 138px; height: 138px; right: -18px; top: -12px; opacity: .1; color: var(--text-hi); pointer-events: none; }
+.summary-signature path { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.summary-signature path:first-child { animation: workspace-mark-a 9s ease-in-out infinite; animation-play-state: paused; }
+.summary-signature path:last-child { animation: workspace-mark-b 9s ease-in-out infinite; animation-play-state: paused; }
+.summary-signature[data-loop-visible='true'] path { animation-play-state: running; }
+[data-motion-paused='true'] .summary-signature path { animation-play-state: paused; }
+@keyframes workspace-mark-a { 0%, 100% { transform: translate(0, 0); opacity: .6; } 50% { transform: translate(-7px, 7px); opacity: 1; } }
+@keyframes workspace-mark-b { 0%, 100% { transform: translate(0, 0); opacity: 1; } 50% { transform: translate(7px, -7px); opacity: .6; } }
+
+.workspace-shell #today > header { background: var(--workspace-warm-wash); padding-block: 1.25rem; }
+.workspace-shell [aria-labelledby='health-title'] > header { background: var(--workspace-blue-wash); }
+.workspace-shell [data-metric-tone='mint'] { background: var(--workspace-mint-wash); }
+.workspace-shell [data-metric-tone='blue'] { background: var(--workspace-blue-wash); }
+.workspace-shell .feedback-filter-panel { background: var(--workspace-blue-wash); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .workspace-shell :is(button[data-motion-button], a[data-motion-button]) { transition: transform 180ms ease-out, background-color 180ms ease-out, border-color 180ms ease-out, color 180ms ease-out; }
+  .workspace-shell :is(button[data-motion-button], a[data-motion-button]):not(:disabled):hover { transform: translateY(-1px); }
+  .workspace-shell :is(button[data-motion-button], a[data-motion-button]):not(:disabled):active { transform: translateY(0); }
+}
+@media (max-width: 767px) {
+  .workspace-shell { --r-surf: 14px; }
+  .workspace-shell .workspace-page-heading { padding: 1.25rem; }
+  .workspace-shell .summary-ledger { padding: 1.25rem; }
+  .summary-signature { width: 110px; height: 110px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-shell .summary-signature path { animation: none; }
+  .workspace-shell .data-table tbody tr { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .summary-signature { display: none; }
+}
+@media print {
+  .summary-signature { display: none; }
+  .workspace-shell .summary-intro { background: var(--surface-solid); --text-hi: var(--navy-26); --text-mid: var(--navy-26); }
+}

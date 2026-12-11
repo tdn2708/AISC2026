@@ -45,7 +45,7 @@ const Onboarding = () => {
   };
 
   return (
-    <section aria-labelledby="onboard-title" className="glass-strong mb-8 rounded-surf p-5 sm:p-6">
+    <section data-scroll-reveal data-surface-tone="blue" aria-labelledby="onboard-title" className="glass-strong mb-8 rounded-surf p-5 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="onboard-title" className="text-heading font-semibold text-ink-hi">Bắt đầu trong 5 phút</h2>
         <p className="text-sm text-ink-mid">Còn {left} trên {steps.length} bước</p>

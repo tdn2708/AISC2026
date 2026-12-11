@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useReducedMotion } from './useReducedMotion';
 import { routeGate } from './routeGate';
+import { finishThemeTransition } from '../../hooks/useTheme';
 
 /**
  * CHUYỂN TRANG (F2-06), hiệu ứng toàn cục duy nhất của khung ứng dụng.
@@ -64,6 +65,7 @@ export const RouteTransition = ({ children }) => {
 
   // Trang mới đã gắn vào DOM: cho View Transition chụp trạng thái mới
   useLayoutEffect(() => {
+    finishThemeTransition();
     settlePending();
   }, [location.key]);
 
@@ -73,6 +75,7 @@ export const RouteTransition = ({ children }) => {
     const onClick = (e) => {
       const to = internalTarget(e);
       if (!to) return;
+      finishThemeTransition();
       e.preventDefault();
       active?.skipTransition();
       settlePending();

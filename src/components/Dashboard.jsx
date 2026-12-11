@@ -42,6 +42,12 @@ const nowLabel = () => new Date().toLocaleTimeString('vi-VN', { hour: '2-digit',
 const Dashboard = () => {
   const [owner] = useOwnerMode();
   const [showDetail, setShowDetail] = React.useState(false);
+  // Đổi về chủ shop luôn trở lại bản gọn, kể cả trước đó đã mở biểu đồ.
+  useEffect(() => {
+    setShowDetail(false);
+    const scroller = document.querySelector('main.main-content');
+    if (scroller) scroller.scrollTop = 0;
+  }, [owner]);
   const [timeFilter, setTimeFilter] = useState(readStorage('timeFilter') || 'All');
   const [sourceFilter, setSourceFilter] = useState(readStorage('sourceFilter') || 'All');
   const [productFilter, setProductFilter] = useState(readStorage('productFilter') || 'All');
@@ -160,6 +166,7 @@ const Dashboard = () => {
   return (
     <PageEnter className="cx pt-2" onDone={onEntered}>
       <SummaryHeader
+        ownerMode={owner}
         stats={stats} todo={todo} todoReady={inboxReady} loading={loading} error={error} lastUpdated={lastUpdated}
         ledger={playRun && !entered ? null : ledger} ledgerFailed={ledgerFailed} onRetryLedger={retryLedger} onLedgerDone={onLedgerDone} playRun={playRun}
         evidence={hasFilter ? null : stats?.evidence?.all}
@@ -198,6 +205,7 @@ const Dashboard = () => {
 
       {/* Tải lại thì giữ khung cũ ở độ mờ thấp: không nháy, không nhảy bố cục */}
       <div className={`transition-opacity duration-short ease-out ${loading && stats ? 'opacity-60' : ''}`} aria-busy={loading}>
+        {!owner && <StoreHealth stats={stats} trend={trend} loading={loading} failed={failed} onRetry={reload} countStart={reduced || (entered && ledgerDone)} />}
         <Onboarding />
         <TodayInbox alerts={alerts} items={inbox} loading={loading} failed={failed || inboxFailed} onRetry={retryAll} skip={lifted.length} decisions={decisions} />
         <ValueCard />
@@ -213,7 +221,14 @@ const Dashboard = () => {
 
         {(!owner || showDetail) && (
         <>
-        <StoreHealth stats={stats} trend={trend} loading={loading} failed={failed} onRetry={reload} countStart={reduced || (entered && ledgerDone)} />
+        {owner && (
+          <>
+            <div className="my-5 flex justify-end">
+              <Button variant="secondary" onClick={() => setShowDetail(false)}>Ẩn số liệu chi tiết</Button>
+            </div>
+            <StoreHealth stats={stats} trend={trend} loading={loading} failed={failed} onRetry={reload} countStart={reduced || (entered && ledgerDone)} />
+          </>
+        )}
 
         <div className="mb-8 grid grid-cols-12 items-start gap-6">
           <section aria-label="Diễn biến cảm xúc" className="reveal col-span-12 xl:col-span-8">

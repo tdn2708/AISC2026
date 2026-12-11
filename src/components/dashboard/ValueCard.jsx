@@ -74,7 +74,7 @@ const ValueCard = () => {
   const liveNoPrice = live.sessions && !live.revenue && live.orders;
 
   return (
-    <section aria-labelledby="value-title" className="glass-strong mb-8 rounded-surf p-5 sm:p-6">
+    <section data-scroll-reveal data-surface-tone="mint" aria-labelledby="value-title" className="glass-strong mb-8 rounded-surf p-5 sm:p-6">
       <h2 id="value-title" className="flex items-center gap-3 text-heading font-bold text-ink-hi"><TitleIcon icon={HandCoins} tone="ok" />Giá trị đơn và kết quả xử lý</h2>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
         {hasImpact ? (

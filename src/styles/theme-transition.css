@@ -1,0 +1,23 @@
+/* Quét màu ngang màn hình: ảnh giao diện mới mở ra, nội dung không bị dịch chuyển. */
+html[data-theme-transition]::view-transition { pointer-events: none; }
+html[data-theme-transition]::view-transition-group(root) { animation: none; }
+html[data-theme-transition]::view-transition-image-pair(root) { isolation: isolate; }
+html[data-theme-transition]::view-transition-old(root),
+html[data-theme-transition]::view-transition-new(root) { mix-blend-mode: normal; }
+html[data-theme-transition]::view-transition-old(root) { animation: none; z-index: 1; }
+html[data-theme-transition]::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-sweep-dark 680ms cubic-bezier(.22, 1, .36, 1) both;
+}
+html[data-theme-transition='light']::view-transition-new(root) { animation-name: theme-sweep-light; }
+@keyframes theme-sweep-dark {
+  from { clip-path: polygon(110% 0, 100% 0, 100% 100%, 100% 100%); }
+  to { clip-path: polygon(0 0, 100% 0, 100% 100%, -10% 100%); }
+}
+@keyframes theme-sweep-light {
+  from { clip-path: polygon(0 0, -10% 0, 0 100%, 0 100%); }
+  to { clip-path: polygon(0 0, 100% 0, 110% 100%, 0 100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme-transition]::view-transition-new(root) { animation: none; clip-path: none; }
+}

@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { readToken } from '../lib/tokens';
+import { prefersReducedMotion } from '../components/motion/useReducedMotion';
+import '../styles/theme-transition.css';
 
 /**
  * Theme là trạng thái TOÀN CỤC, không phải trạng thái của từng component.
@@ -37,7 +40,7 @@ const apply = (t) => {
 };
 apply(current);
 
-export const setTheme = (t) => {
+const commitTheme = (t) => {
   current = t;
   try {
     localStorage.setItem(KEY, t);
@@ -46,6 +49,63 @@ export const setTheme = (t) => {
   }
   apply(t);
   listeners.forEach((l) => l());
+};
+
+let activeTransition = null;
+
+/** Chốt lựa chọn trước khi điều hướng hoặc nhận cú bấm đổi màu tiếp theo. */
+export const finishThemeTransition = () => {
+  const run = activeTransition;
+  if (!run) return;
+  activeTransition = null;
+  if (!run.applied) commitTheme(run.target);
+  run.transition?.skipTransition();
+  run.dispose?.();
+  delete document.documentElement.dataset.themeTransition;
+};
+
+export const setTheme = (t) => {
+  if (t !== 'dark' && t !== 'light') return;
+  finishThemeTransition();
+  if (t === current) return;
+  const root = document.documentElement;
+  // Không tranh ảnh chụp với hiệu ứng chuyển trang; khởi động app vẫn áp màu ngay.
+  if (prefersReducedMotion() || typeof document.startViewTransition !== 'function'
+      || document.hidden || root.matches('.vt-route, .vt-auth')) {
+    commitTheme(t);
+    return;
+  }
+  const run = { target: t, applied: false };
+  activeTransition = run;
+  root.dataset.themeTransition = t;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const stopIfNeeded = () => { if (document.hidden || reduce.matches) finishThemeTransition(); };
+  reduce.addEventListener('change', stopIfNeeded);
+  document.addEventListener('visibilitychange', stopIfNeeded);
+  run.dispose = () => {
+    reduce.removeEventListener('change', stopIfNeeded);
+    document.removeEventListener('visibilitychange', stopIfNeeded);
+  };
+  const finish = () => {
+    run.dispose();
+    if (activeTransition !== run) return;
+    activeTransition = null;
+    delete root.dataset.themeTransition;
+  };
+  try {
+    run.transition = document.startViewTransition(() => {
+      if (activeTransition !== run) return;
+      flushSync(() => commitTheme(t));
+      run.applied = true;
+    });
+    // Bấm nhanh/chuyển trang có thể bỏ qua ảnh chụp; lựa chọn màu vẫn được giữ.
+    run.transition.ready.catch(() => {});
+    run.transition.finished.then(finish, finish);
+  } catch {
+    commitTheme(t);
+    run.applied = true;
+    finish();
+  }
 };
 
 const subscribe = (cb) => {

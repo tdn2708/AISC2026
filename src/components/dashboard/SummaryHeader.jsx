@@ -51,7 +51,7 @@ const topWords = (t) => {
 };
 
 /** todo: danh sách việc đã gộp và xếp (TodayInbox.buildTodo) */
-const SummaryHeader = ({ stats, todo = [], todoReady = true, loading, error, lastUpdated, ledger, ledgerFailed, onRetryLedger, onLedgerDone, playRun = true, evidence, urgent = null, hasUrgent = false, asOfRight = false }) => {
+const SummaryHeader = ({ stats, todo = [], todoReady = true, loading, error, lastUpdated, ledger, ledgerFailed, onRetryLedger, onLedgerDone, playRun = true, evidence, urgent = null, hasUrgent = false, asOfRight = false, ownerMode = true }) => {
   const navigate = useNavigate();
   const top = todo[0];
   const urgentCount = todo.filter((t) => t.severity === 'critical').length;
@@ -86,13 +86,20 @@ const SummaryHeader = ({ stats, todo = [], todoReady = true, loading, error, las
     : <p className="mt-5 max-w-[60ch] text-sm leading-relaxed text-ink-mid">{asOfLine}</p>;
 
   return (
-    <GlassPanel as="section" tone="strong" aria-labelledby="summary-title" className="mt-2 mb-8 overflow-hidden">
+    <GlassPanel as="section" tone="strong" aria-labelledby="summary-title" className="summary-hero mt-2 mb-8 overflow-hidden">
       {/* Một khối kính: bên trái câu tóm tắt, nút và "Việc gấp nhất" (hàng kẻ, không thẻ); bên phải sổ đối chiếu
           là giấy đặc không viền. Điện thoại xếp một cột: câu, việc gấp, rồi sổ. */}
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
-        <div className="min-w-0">
-          <div className="px-5 pt-6 pb-6 sm:px-8 sm:pt-8">
-            <p className="text-sm text-ink-mid"><time>{todayLabel()}</time></p>
+        <div className="flex min-w-0 flex-col">
+          <div className="summary-intro px-5 pt-6 pb-6 sm:px-8 sm:pt-8">
+            <svg className="summary-signature" data-soft-loop viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+              <path d="M64 22h34v34M80 38h2" />
+              <path d="M56 98H22V64M40 82h2" />
+            </svg>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-mid">
+              <span className="font-semibold text-ink-hi" data-dashboard-mode={ownerMode ? 'owner' : 'full'}>{ownerMode ? 'Chế độ chủ shop' : 'Chế độ đầy đủ'}</span>
+              <time>{todayLabel()}</time>
+            </div>
             <h1 id="summary-title" className="mt-3 max-w-[30ch] text-display font-semibold tracking-[-0.02em] text-ink-hi" aria-live="polite">
               {sentence ?? (
                 <>
@@ -105,21 +112,21 @@ const SummaryHeader = ({ stats, todo = [], todoReady = true, loading, error, las
                 </>
               )}
             </h1>
-            <div className="mt-6 flex flex-wrap gap-2">
+            <div className="summary-actions mt-6 flex flex-wrap gap-2">
               {top && !hasUrgent && (
-                <Button onClick={() => document.getElementById('today')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })}>
+                <Button className="summary-primary" onClick={() => document.getElementById('today')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })}>
                   Xem việc hôm nay
                 </Button>
               )}
-              <Button variant="secondary" icon={RefreshCw} onClick={() => navigate('/data')}>
+              <Button className="summary-secondary" variant="secondary" icon={RefreshCw} onClick={() => navigate('/data')}>
                 Thu thập dữ liệu mới
               </Button>
             </div>
             {!asOfRight && asOf}
           </div>
-          {urgent && <div className="border-t border-line-soft">{urgent}</div>}
+          {urgent && <div className="summary-priority border-t border-line-soft">{urgent}</div>}
         </div>
-        <div className="flex min-w-0 flex-col px-5 pt-0 pb-6 sm:px-8 lg:py-8 lg:pr-8 lg:pl-0">
+        <div className="summary-ledger flex min-w-0 flex-col">
           {ledger ? (
             <LedgerRun ledger={ledger} evidence={evidence} mode="auto" play={playRun} onDone={onLedgerDone} bare className={SHEET} />
           ) : ledgerFailed ? (

@@ -9,7 +9,8 @@ import {
  *
  * Thanh bên chia ba nhóm (việc hằng ngày, phân tích, dữ liệu) để chủ shop
  * thấy ngay năm việc dùng mỗi ngày ở trên cùng. Ba trang còn lại vẫn
- * mở được, nhưng từ đúng chỗ người ta cần tới chúng:
+ * mở được trong chế độ chủ shop từ đúng chỗ người ta cần tới chúng
+ * (chế độ đầy đủ còn hiện cả ba trong nhóm Công cụ):
  *   Báo cáo         — nút "Xuất báo cáo" trên thanh lọc, và Ctrl+K
  *   Cài đặt         — menu người dùng ở cuối thanh bên, và Ctrl+K
  *   Phòng thí nghiệm — dòng trạng thái mô hình ở cuối thanh bên, và Ctrl+K
@@ -50,7 +51,10 @@ export const NAV = [
  * đánh dấu `advanced`, rồi nhóm "Nâng cao" chỉ hiện khi người dùng mở ra.
  */
 export function navFor(owner, advancedOpen) {
-  if (!owner) return NAV;
+  if (!owner) return [...NAV, {
+    group: 'Công cụ',
+    items: HIDDEN_PAGES.filter((item) => ['/reports', '/settings', '/lab'].includes(item.to))
+  }];
   const all = NAV.flatMap((g) => g.items);
   const daily = all.filter((i) => !i.advanced);
   const advanced = all.filter((i) => i.advanced);

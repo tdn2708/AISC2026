@@ -165,7 +165,7 @@ const TrustOverview = () => {
           </dl>
         </GlassPanel>
 
-        <GlassPanel tone="strong" className="flex min-w-0 flex-col p-6">
+        <GlassPanel tone="strong" data-surface-tone="mint" className="flex min-w-0 flex-col p-6">
           <PanelHeader title="Độ tin số liệu" />
           <HealthDial score={health.dataHealthScore} />
           <div className="mt-6 flex w-full flex-col gap-3 border-t border-line-soft pt-5">
@@ -305,7 +305,7 @@ const TrustOverview = () => {
         </GlassPanel>
       </div>
 
-      <GlassPanel tone="strong" className="reveal p-5">
+      <GlassPanel tone="strong" data-surface-tone="warm" className="reveal p-5">
         <PanelHeader
           title="Phản hồi cần rà soát"
           subtitle={health.humanLabelCount > 0 ? `Đã duyệt ${fmtInt(health.humanLabelCount)} phản hồi.` : undefined}

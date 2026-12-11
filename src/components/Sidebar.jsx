@@ -394,18 +394,28 @@ const Sidebar = ({ onLogout, isOpen, onClose, collapsed: collapsedPref = false, 
                     {advancedOpen || onAdvancedPage ? 'Thu gọn' : 'Nâng cao'}
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setOwner(!owner)}
-                  className="flex min-h-9 w-full items-center gap-2 rounded-ctrl px-3 text-left text-sm text-ink-lo hover:bg-raised hover:text-ink-hi focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-10"
-                >
-                  <LayoutList size={16} aria-hidden="true" />
-                  {owner ? 'Hiện đủ các trang' : 'Chế độ chủ shop'}
-                </button>
               </div>
             )}
           </div>
         </nav>
+
+        {/* Lựa chọn chế độ luôn nhìn thấy, kể cả danh sách đầy đủ phải cuộn. */}
+        {!collapsed && (
+          <div className="shrink-0 px-3 pb-2">
+            <button
+              type="button"
+              onClick={() => { setAdvancedOpen(false); setOwner(!owner); }}
+              aria-label={owner ? 'Hiện đủ các trang' : 'Chế độ chủ shop'}
+              className="flex min-h-9 w-full items-center gap-2 rounded-ctrl px-3 text-left text-sm text-ink-lo hover:bg-raised hover:text-ink-hi focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-10"
+            >
+              <LayoutList size={16} aria-hidden="true" />
+              <span className="min-w-0 py-1">
+                <span className="block text-xs">Đang dùng: {owner ? 'Chủ shop' : 'Đầy đủ'}</span>
+                <span className="block text-sm text-accent-hi">{owner ? 'Hiện đủ các trang' : 'Chế độ chủ shop'}</span>
+              </span>
+            </button>
+          </div>
+        )}
 
         {/* Dải trạng thái hệ thống */}
         <div className="shrink-0 px-3 pb-2">

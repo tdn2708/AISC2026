@@ -15,6 +15,16 @@
   line-gap-override: 0%;
 }
 
+/* Nền nhấn theo cụm trong ứng dụng: không thay màu ngữ nghĩa Gấp/Khẩn. */
+:root, [data-theme='light'], [data-theme='dark'] {
+  --workspace-blue-wash: color-mix(in srgb, var(--accent) 6%, var(--surface-solid));
+  --workspace-mint-wash: color-mix(in srgb, var(--viz-3) 8%, var(--surface-solid));
+  --workspace-warm-wash: color-mix(in srgb, var(--viz-4) 8%, var(--surface-solid));
+  --workspace-elevation: 0 10px 28px -22px color-mix(in srgb, var(--text-hi) 24%, transparent);
+}
+:root, [data-theme='light'] { --workspace-feature: color-mix(in srgb, var(--accent) 12%, var(--surface-solid)); }
+[data-theme='dark'] { --workspace-feature: var(--navy-26); }
+
 /* ==================================================================
    HỆ THIẾT KẾ "SỔ KIỂM CHỨNG", BẢNG MÀU B (màu nhóm Customer Radar)
    ------------------------------------------------------------------

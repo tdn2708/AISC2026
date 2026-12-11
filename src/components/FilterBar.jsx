@@ -100,12 +100,25 @@ const FilterBar = ({ timeFilter, setTimeFilter, sourceFilter, setSourceFilter, p
     const bar = barRef.current;
     const scroller = bar?.closest('.main-content');
     if (!bar || !scroller) return undefined;
-    const sync = () => scroller.style.setProperty('--filter-h', `${bar.offsetHeight + 8}px`);
+    const desktop = window.matchMedia('(min-width: 768px)');
+    let frame = 0;
+    const sync = () => {
+      frame = 0;
+      scroller.style.setProperty('--filter-h', desktop.matches ? `${bar.offsetHeight + 8}px` : '0px');
+      const dock = scroller.getBoundingClientRect().top + (parseFloat(getComputedStyle(scroller).getPropertyValue('--topbar-h')) || 80);
+      bar.dataset.stuck = String(desktop.matches && scroller.scrollTop > 0 && bar.getBoundingClientRect().top <= dock + 1);
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(sync); };
     sync();
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(sync);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
     ro?.observe(bar);
+    scroller.addEventListener('scroll', schedule, { passive: true });
+    desktop.addEventListener('change', schedule);
     return () => {
+      cancelAnimationFrame(frame);
       ro?.disconnect();
+      scroller.removeEventListener('scroll', schedule);
+      desktop.removeEventListener('change', schedule);
       scroller.style.setProperty('--filter-h', '0px');
     };
   }, []);
@@ -149,7 +162,7 @@ const FilterBar = ({ timeFilter, setTimeFilter, sourceFilter, setSourceFilter, p
   const filteredProducts = productOptions.filter((p) => foldVi(p).includes(productNeedle));
 
   return (
-    <div ref={barRef} className="cx glass-chrome filterbar md:sticky md:top-[calc(var(--topbar-h,5rem)+0.5rem)] z-[110] mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-surf px-4 py-3">
+    <div ref={barRef} className="cx glass-chrome filterbar relative md:sticky md:top-[var(--topbar-h,5rem)] z-[110] mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-surf px-4 py-3">
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Khoảng thời gian">
         <span className="eyebrow mr-1 hidden lg:inline">Thời gian</span>
         {TIME_PRESETS.map((t) => (

@@ -135,7 +135,7 @@ const Feedbacks = () => {
       )}
 
       <GlassPanel tone="strong" className="overflow-hidden">
-        <div className="flex flex-col gap-4 border-b border-line-soft p-5">
+        <div className="feedback-filter-panel flex flex-col gap-4 border-b border-line-soft p-5">
           <div className="relative">
             <Search size={17} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-lo" aria-hidden="true" />
             <input

@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import Sidebar from './components/Sidebar';
 import Topbar from './components/shell/Topbar';
 import ProductTour from './components/shell/ProductTour';
+import { useWorkspaceMotion } from './hooks/useWorkspaceMotion';
+import './components/shell/workspace-polish.css';
 import CommandPalette from './components/shell/CommandPalette';
 import Assistant from './components/shell/Assistant';
 import AppAtmosphere from './components/shell/AppAtmosphere';
@@ -87,6 +89,10 @@ const MainLayout = ({ children, onLogout }) => {
   const [commandOpen, setCommandOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => readStorage('sidebarCollapsed') === 'true');
   const location = useLocation();
+  const mainRef = useRef(null);
+  useWorkspaceMotion(mainRef, location.pathname);
+  const pageTone = ['/trust', '/data', '/butler', '/live'].includes(location.pathname) ? 'mint'
+    : ['/risk', '/cases'].includes(location.pathname) ? 'warm' : 'blue';
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
   // Tiêu đề tab theo trang: nhiều tab đang mở không còn cùng một chữ "Customer Radar"
@@ -125,7 +131,7 @@ const MainLayout = ({ children, onLogout }) => {
           collapsed={collapsed}
           onToggleCollapse={() => setCollapsed((v) => !v)}
         />
-        <main id="noi-dung" tabIndex={-1} className={`main-content outline-none ${collapsed ? 'is-collapsed' : ''}`}>
+        <main ref={mainRef} id="noi-dung" data-page-tone={pageTone} tabIndex={-1} className={`main-content workspace-shell outline-none ${collapsed ? 'is-collapsed' : ''}`}>
           <Topbar onOpenMenu={() => setMenuOpen(true)} onOpenCommand={() => setCommandOpen(true)} />
           {/* Chuyển trang: View Transitions khi trình duyệt có, không thì mờ dần như cũ */}
           <RouteTransition>
