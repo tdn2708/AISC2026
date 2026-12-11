@@ -73,7 +73,7 @@ export function buildLedger(health) {
   const aged = L ? L.aged : Math.max(0, (health.validForAnalysis ?? counted) - counted);
   const rows = [
     { label: 'Rác, quảng cáo', value: health.spamRemoved?.count ?? 0 },
-    { label: 'Nghi đánh giá ảo', value: health.inauthenticFlagged?.count ?? 0 },
+    { label: 'Tạm loại do nghi vấn', value: health.inauthenticFlagged?.count ?? 0 },
     { label: L?.pendingCounted ? 'Chờ duyệt, chưa tính' : 'Chờ người duyệt', value: L ? L.pendingNotCounted : (health.pendingReview?.count ?? 0) },
     { label: 'Quá cũ, hết trọng số', value: aged }
   ];

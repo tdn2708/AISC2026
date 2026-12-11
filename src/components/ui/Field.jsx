@@ -68,11 +68,11 @@ export const TextArea = ({ label, hint, error, maxLength, value = '', className 
           maxLength={maxLength}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${fid}-err` : hint ? `${fid}-hint` : undefined}
-          className={`${fieldClass({ error, multiline: true })} block resize-y px-3 py-2.5 leading-relaxed ${maxLength ? 'pb-7' : ''}`}
+          className={`${fieldClass({ error, multiline: true })} block resize-y px-3 py-2.5 leading-relaxed`}
           {...props}
         />
         {maxLength && (
-          <span className="pointer-events-none absolute right-3 bottom-2 text-xs text-ink-lo tabular-nums">
+          <span className="mt-1 block text-right text-xs text-ink-lo tabular-nums">
             {String(value).length.toLocaleString('vi-VN')}/{maxLength.toLocaleString('vi-VN')}
           </span>
         )}

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { Bell, Menu, Moon, Search, Sun, MessageSquareText, Loader2 } from 'lucide-react';
+import { Bell, Menu, Moon, Search, Sun, MessageSquareText, Loader2, BookOpen } from 'lucide-react';
+import { saveTourProgress } from '../../lib/productTour';
 import { openAssistant } from '../../lib/assistant';
 import { Button, IconButton, Popover } from '../ui';
 import { findPage } from '../../lib/nav';
@@ -140,6 +141,7 @@ const Notifications = () => {
 };
 
 const Topbar = ({ onOpenMenu, onOpenCommand }) => {
+  const navigate = useNavigate();
   const refreshing = useRefreshing();
   const { pathname } = useLocation();
   const page = findPage(pathname);
@@ -165,30 +167,30 @@ const Topbar = ({ onOpenMenu, onOpenCommand }) => {
     // .topbar: dải kính trải hết bề ngang vùng main; nền kính là ::before, hiện dần theo cuộn (index.css)
     <div ref={barRef} className="cx topbar sticky top-0 z-[120]">
       <div className="flex items-center gap-2 py-2 sm:gap-3">
-        <IconButton icon={Menu} label="Mở menu" onClick={onOpenMenu} className="md:hidden" />
+        <IconButton icon={Menu} label="Mở menu" onClick={onOpenMenu} className="lg:hidden" />
 
         {/* Điện thoại: tên trang hiện tại, vì thanh bên đã ẩn sau nút menu */}
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-hi md:hidden">{page?.label}</span>
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-hi lg:hidden">{page?.label}</span>
 
         <button
           type="button"
           onClick={onOpenCommand}
           aria-label="Tìm nhanh"
-          className="flex h-10 w-10 shrink-0 items-center justify-center gap-2.5 rounded-ctrl border border-line bg-surface text-sm text-ink-mid transition-colors hover:border-ink-lo hover:text-ink-hi md:w-full md:max-w-[300px] md:justify-start md:pr-2 md:pl-3"
+          className="flex h-10 w-10 shrink-0 items-center justify-center gap-2.5 rounded-ctrl border border-line bg-surface text-sm text-ink-mid transition-colors hover:border-ink-lo hover:text-ink-hi lg:w-auto lg:min-w-0 lg:flex-1 lg:max-w-[300px] lg:justify-start lg:pr-2 lg:pl-3"
         >
           <Search size={16} aria-hidden="true" />
           {/* Màn hẹp chỉ còn biểu tượng: ô tìm kiếm từng đẩy thanh trên tràn ngang */}
-          <span className="hidden flex-1 truncate text-left md:inline">Tìm nhanh…</span>
-          <kbd className="hidden rounded-ctrl border border-line bg-surface/70 px-1.5 py-0.5 font-sans text-xs text-ink-mid md:inline">
+          <span className="hidden flex-1 truncate text-left lg:inline">Tìm nhanh…</span>
+          <kbd className="hidden rounded-ctrl border border-line bg-surface/70 px-1.5 py-0.5 font-sans text-xs text-ink-mid lg:inline">
             {isMac ? '⌘' : 'Ctrl'} K
           </kbd>
         </button>
 
-        <div className="hidden flex-1 md:block" />
+        <div className="hidden flex-1 lg:block" />
 
         {/* Sau một thao tác ghi, máy chủ tính lại số liệu ở nền; trang tự tải lại khi xong */}
         {refreshing && (
-          <span role="status" className="hidden shrink-0 items-center gap-2 rounded-full bg-accent-dim px-3 py-1.5 text-xs font-medium text-accent-hi md:inline-flex">
+          <span role="status" className="hidden shrink-0 items-center gap-2 rounded-full bg-accent-dim px-3 py-1.5 text-xs font-medium text-accent-hi xl:inline-flex">
             <Loader2 size={13} className="keep-motion animate-spin" aria-hidden="true" />
             Đang cập nhật số liệu
           </span>
@@ -196,7 +198,12 @@ const Topbar = ({ onOpenMenu, onOpenCommand }) => {
 
 
         {/* Trợ lý: nút có chữ trên màn rộng, chỉ biểu tượng trên điện thoại */}
-        <Button icon={MessageSquareText} onClick={openAssistant} aria-label="Hỏi dữ liệu" className="px-3">
+        <IconButton icon={BookOpen} label="Hướng dẫn sử dụng" data-tour-launcher onClick={() => {
+          saveTourProgress(0);
+          navigate('/dashboard');
+          document.querySelector('.main-content')?.scrollTo({ top: 0, behavior: 'instant' });
+        }} />
+        <Button icon={MessageSquareText} onClick={openAssistant} aria-label="Hỏi dữ liệu" data-tour="assistant" className="px-3">
           <span className="hidden sm:inline">Hỏi dữ liệu</span>
         </Button>
 

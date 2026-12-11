@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'r
 import axios from 'axios';
 import Sidebar from './components/Sidebar';
 import Topbar from './components/shell/Topbar';
+import ProductTour from './components/shell/ProductTour';
 import CommandPalette from './components/shell/CommandPalette';
 import Assistant from './components/shell/Assistant';
 import AppAtmosphere from './components/shell/AppAtmosphere';
@@ -109,10 +110,11 @@ const MainLayout = ({ children, onLogout }) => {
   }, []);
 
   const closeCommand = useCallback(() => setCommandOpen(false), []);
+  const openTourMenu = useCallback(() => setMenuOpen(true), []);
+  const closeTourMenu = useCallback(() => setMenuOpen(false), []);
 
   return (
     <>
-      <AppAtmosphere />
       {/* Lối tắt bàn phím: phím Tab đầu tiên nhảy qua thanh bên vào thẳng nội dung */}
       <a href="#noi-dung" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-ctrl focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink-hi focus:shadow-lg">Bỏ qua tới nội dung</a>
       <div className="flex min-h-screen">
@@ -137,6 +139,7 @@ const MainLayout = ({ children, onLogout }) => {
       </div>
       <CommandPalette open={commandOpen} onClose={closeCommand} onLogout={onLogout} />
       <Assistant />
+      <ProductTour onOpenMenu={openTourMenu} onCloseMenu={closeTourMenu} />
       <ForcePasswordChange />
     </>
   );
@@ -167,6 +170,8 @@ function App() {
 
   return (
     <Router>
+      <AppAtmosphere />
+      <div className="site-content">
       <Routes>
         <Route element={<AuthGate isAuthenticated={isAuthenticated} />}>
           <Route path="/auth" element={<AuthChoice />} />
@@ -220,6 +225,7 @@ function App() {
         {UiKit && <Route path="/ui-kit" element={page(<Suspense fallback={null}><UiKit /></Suspense>)} />}
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
+      </div>
     </Router>
   );
 }

@@ -143,6 +143,7 @@ const Feedbacks = () => {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm nội dung, khách hàng, sản phẩm (gõ không dấu cũng được)"
               aria-label="Tìm phản hồi"
+              data-tour="feedback-search"
               className={`pr-12 pl-11 ${fieldClass()}`}
             />
             {search && (

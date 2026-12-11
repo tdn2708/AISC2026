@@ -49,31 +49,40 @@ export const Modal = ({ open, onClose, dismissible = true, title, description, i
   const titleId = useId();
   const handleClose = dismissible ? onClose : undefined;
   useOverlay(open, handleClose, panelRef);
-  if (!open) return null;
+  const reduced = useReducedMotion();
+  const [mounted, setMounted] = useState(open);
+  useEffect(() => {
+    if (open) { setMounted(true); return undefined; }
+    if (reduced) { setMounted(false); return undefined; }
+    const timer = setTimeout(() => setMounted(false), 160);
+    return () => clearTimeout(timer);
+  }, [open, reduced]);
+  if (!open && !mounted) return null;
+  const leaving = !open;
 
   const width = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-xl' }[size];
   const toneCls = { accent: 'bg-accent-dim text-accent-hi', crit: 'bg-crit/12 text-crit', ok: 'bg-ok/12 text-ok' }[tone];
 
   return createPortal(
-    <div className="cx fixed inset-0 z-[2000] grid place-items-center p-4">
-      <Backdrop onClose={handleClose} />
+    <div inert={leaving || undefined} className="cx fixed inset-0 z-[2000] grid place-items-center p-4">
+      <Backdrop onClose={handleClose} leaving={leaving} />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`glass-float relative max-h-[calc(100dvh-2rem)] w-full ${width} overflow-y-auto overscroll-contain rounded-surf p-5 outline-none animate-pop-in sm:p-6`}
+        className={`glass-float relative max-h-[calc(100dvh-2rem)] w-full ${width} overflow-y-auto overscroll-contain rounded-surf p-5 outline-none ${leaving ? 'aisc-modal-out' : 'animate-pop-in'} sm:p-6`}
       >
-        {dismissible && (
-          <IconButton icon={X} label="Đóng" variant="ghost" size="sm" data-close onClick={handleClose} className="absolute! top-3 right-3 before:absolute before:-inset-1.5 before:content-[''] sm:top-4 sm:right-4" />
-        )}
         {Icon && (
           <span className={`mb-4 grid size-10 place-items-center rounded-ctrl ${toneCls}`}>
             <Icon size={20} aria-hidden="true" />
           </span>
         )}
-        <h2 id={titleId} className="pr-8 text-heading font-semibold text-ink-hi">{title}</h2>
+        <div className="flex items-start justify-between gap-3">
+          <h2 id={titleId} className="min-w-0 text-heading font-semibold text-ink-hi [overflow-wrap:anywhere]">{title}</h2>
+          {dismissible && <IconButton icon={X} label="Đóng" variant="ghost" size="sm" data-close onClick={handleClose} />}
+        </div>
         {description && <p className="mt-1.5 text-sm leading-relaxed text-ink-mid">{description}</p>}
         {children && <div className="mt-5">{children}</div>}
         {footer && <div className="mt-6 flex flex-wrap justify-end gap-2">{footer}</div>}

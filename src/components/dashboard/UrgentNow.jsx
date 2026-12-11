@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RotateCw, Flame } from 'lucide-react';
+import { RotateCw, Flame, ListChecks } from 'lucide-react';
 import { Button, TitleIcon } from '../ui';
 import { Skeleton, SkeletonBlock } from '../ui/Skeleton';
 import { prefersReducedMotion } from '../motion';
@@ -54,9 +54,9 @@ const UrgentNow = ({ lifted = [], rest = 0, ready, failed, onRetry, statusOf, ac
   return (
     <section aria-labelledby="urgent-title">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line-soft px-5 pt-5 pb-3 sm:px-8">
-        <h2 id="urgent-title" className="inline-flex items-center gap-3 text-heading font-bold tracking-[-0.01em] text-ink-hi"><TitleIcon icon={Flame} tone="crit" />Việc gấp nhất</h2>
+        <h2 id="urgent-title" className="inline-flex items-center gap-3 text-heading font-bold tracking-[-0.01em] text-ink-hi"><TitleIcon icon={empty ? ListChecks : Flame} tone={empty ? 'accent' : 'crit'} />{empty ? 'Mức độ ưu tiên' : 'Việc cần xử lý sớm'}</h2>
         {rest > 0 && (
-          <Button variant="link" size="sm" onClick={scrollToToday}>Xem {rest} việc khác</Button>
+          <Button variant="link" size="sm" onClick={scrollToToday}>Xem {rest} {empty ? 'việc nên làm' : 'việc còn lại'}</Button>
         )}
       </header>
 
@@ -69,8 +69,8 @@ const UrgentNow = ({ lifted = [], rest = 0, ready, failed, onRetry, statusOf, ac
         </div>
       ) : empty ? (
         <div className="px-5 py-4 sm:px-8">
-          <p className="text-base font-semibold text-ink-hi">Hôm nay chưa có việc gấp</p>
-          {rest > 0 && <p className="mt-1 text-sm text-ink-mid">{`Có ${rest} việc nên làm, nằm ở danh sách bên dưới.`}</p>}
+          <p className="text-base font-semibold text-ink-hi">Chưa có việc ở mức Gấp hoặc Khẩn.</p>
+          {rest > 0 && <p className="mt-1 text-sm text-ink-mid">{`${rest} việc bên dưới thuộc mức Nên làm, có thể xử lý theo kế hoạch.`}</p>}
         </div>
       ) : (
         <ol className="grid list-none items-start gap-3 px-5 py-4 sm:grid-cols-2 sm:px-8">

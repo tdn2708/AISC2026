@@ -426,6 +426,7 @@ const DataSources = () => {
 
       <AutoCollect />
 
+      <div data-tour="data-methods">
       <Tabs
         className="mb-6"
         value={tab}
@@ -437,6 +438,7 @@ const DataSources = () => {
           { value: 'history', label: 'Lịch sử', icon: History, count: history.length || undefined }
         ]}
       />
+      </div>
 
       {tab === 'shops' && (
         <>

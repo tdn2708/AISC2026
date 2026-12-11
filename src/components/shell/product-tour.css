@@ -1,0 +1,22 @@
+/* Portal tách khỏi vùng cuộn; phía dưới modal/drawer để người xem thao tác được. */
+.product-tour-layer { position: fixed; inset: 0; z-index: 1500; pointer-events: none; }
+.product-tour-shade { position: absolute; inset: 0; pointer-events: none; }
+.product-tour-outline { fill: none; stroke: var(--accent); stroke-width: 2; }
+.product-tour-position { position: absolute; pointer-events: auto; }
+.product-tour { position: relative; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--r-surf); background: var(--surface); color: var(--text-hi); box-shadow: var(--shadow-overlay); }
+.product-tour-heading { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .625rem 1.125rem 0; background: var(--surface); }
+.product-tour-skip { min-height: 40px; padding: 0 .125rem; color: var(--text-mid); font-size: .75rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.product-tour-skip:hover { color: var(--accent); }
+.product-tour-copy { padding: .375rem 1.125rem 1rem; }
+.product-tour-title { margin: 0; font-size: 1.0625rem; line-height: 1.5; font-weight: 650; letter-spacing: -.02em; }
+.product-tour-title:focus { outline: none; }
+.product-tour-description { margin: .5rem 0 0; font-size: .875rem; line-height: 1.65; color: var(--text-mid); }
+.product-tour-actions { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 0 1.125rem 1rem; }
+.product-tour-progress { display: flex; gap: 4px; padding: 0 1.125rem 1rem; }
+.product-tour-progress span { height: 3px; flex: 1; background: var(--border); border-radius: 2px; }
+.product-tour-progress span[data-reached="true"] { background: var(--accent); }
+.product-tour-arrow { position: absolute; z-index: 1; width: 12px; height: 12px; border-top: 1px solid var(--border); border-left: 1px solid var(--border); background: var(--surface); pointer-events: none; }
+[data-side="bottom"] > .product-tour-arrow { left: var(--tour-arrow-x); top: -5px; transform: translateX(-50%) rotate(45deg); }
+[data-side="top"] > .product-tour-arrow { left: var(--tour-arrow-x); bottom: -5px; transform: translateX(-50%) rotate(225deg); }
+[data-side="right"] > .product-tour-arrow { top: var(--tour-arrow-y); left: -5px; transform: translateY(-50%) rotate(-45deg); }
+[data-side="left"] > .product-tour-arrow { top: var(--tour-arrow-y); right: -5px; transform: translateY(-50%) rotate(135deg); }

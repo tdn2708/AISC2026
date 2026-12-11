@@ -50,7 +50,7 @@ const WorkspacePicker = ({ collapsed }) => {
 
 
   return (
-    <div ref={ref} className={`relative shrink-0 ${collapsed ? 'px-3' : 'px-3'} pb-2`}>
+    <div ref={ref} data-tour="workspace" className={`relative shrink-0 ${collapsed ? 'px-3' : 'px-3'} pb-2`}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -108,6 +108,7 @@ const NavItem = ({ item, collapsed, count, critical, onNavigate }) => {
   return (
     <NavLink
       to={item.to}
+      data-tour-route={item.to}
       onClick={onNavigate}
       title={collapsed ? `${item.label}${count ? ` (${count})` : ''}` : undefined}
       className={({ isActive }) =>

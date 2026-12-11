@@ -26,16 +26,22 @@ const SIGNAL_ICONS = {
   'Bất nhất với dữ liệu giao dịch': Receipt
 };
 
-const LABEL_WORD = { valid: 'thật', inauthentic: 'đánh giá ảo', spam: 'rác, quảng cáo' };
+const LABEL_WORD = { valid: 'hợp lệ', inauthentic: 'không xác thực', spam: 'rác, quảng cáo' };
+const SIGNAL_LABELS = {
+  'Bất thường hành vi tài khoản': 'Cần đối chiếu lịch sử tài khoản',
+  'Bất nhất điểm sao và nội dung': 'Cần đối chiếu số sao và câu viết',
+  'Bất nhất với dữ liệu giao dịch': 'Cần đối chiếu đơn hàng',
+};
 
 const pct1 = (v) => `${String(v).replace('.', ',')}%`;
 
-const Signal = ({ s, tone = 'high' }) => {
+const Signal = ({ s, tone = 'med', explain = false }) => {
   const Icon = SIGNAL_ICONS[s.signal] || HelpCircle;
   return (
-    <span title={s.detail || ''}>
-      <Badge tone={tone} icon={Icon}>{s.signal}</Badge>
-    </span>
+    <div title={explain ? undefined : s.detail || ''}>
+      <Badge tone={tone} icon={Icon}>{SIGNAL_LABELS[s.signal] || s.signal}</Badge>
+      {explain && s.detail && <p className="mt-1 text-xs leading-relaxed text-ink-mid">{s.detail}</p>}
+    </div>
   );
 };
 
@@ -203,7 +209,7 @@ const TrustOverview = () => {
               { label: 'Cảnh báo sinh ra', value: shown?.alertCount ?? 0 },
               { label: 'Tỉ lệ khiếu nại', value: trustOn ? impact.wcrWithTrustLayer : impact.wcrWithoutTrustLayer },
               { label: 'Phản hồi bị loại', value: trustOn ? fmtInt(impact.excludedFeedbacks) : '0' },
-              { label: 'Cảnh báo sai được chặn', value: impact.phantomAlerts, keep: true }
+              { label: 'Cảnh báo không còn sau lọc', value: impact.phantomAlerts, keep: true }
             ].map((m) => (
               <div key={m.label} className={`min-w-0 border-t-2 pt-3 transition-colors ${!trustOn && !m.keep ? 'border-crit' : 'border-line'}`}>
                 <p className="text-sm text-ink-mid">{m.label}</p>
@@ -214,9 +220,9 @@ const TrustOverview = () => {
 
           {impact.phantomAlerts > 0 && (
             <p className="mt-4 text-sm leading-relaxed text-ink-mid">
-              Không có tầng này, hệ thống sẽ báo{' '}
-              <b className="text-crit">{impact.phantomAlerts} vấn đề không có thật</b>
-              {impact.phantomExamples?.length > 0 && <>, ví dụ {impact.phantomExamples.map((p) => `${p.category}${p.cause ? ` (${p.cause})` : ''}`).join('; ')}</>}.
+              Khi tính đều mọi phản hồi, hệ thống có thêm{' '}
+              <b className="text-ink-hi">{impact.phantomAlerts} cảnh báo</b>
+              {impact.phantomExamples?.length > 0 && <>, ví dụ {impact.phantomExamples.map((p) => `${p.category}${p.cause ? ` (${p.cause})` : ''}`).join('; ')}</>}. Chênh lệch này cho thấy ảnh hưởng của cách tính, chưa chứng minh cảnh báo nào là sai.
             </p>
           )}
         </GlassPanel>
@@ -254,7 +260,7 @@ const TrustOverview = () => {
         </GlassPanel>
 
         <GlassPanel tone="strong" className="p-5">
-          <PanelHeader title="Cụm đánh giá giống nhau" subtitle="Nội dung gần như trùng nhau, đăng dồn trong thời gian ngắn." />
+          <PanelHeader title="Cụm đánh giá cần đối chiếu" subtitle="Nội dung giống nhau và đăng gần nhau là dấu hiệu cần kiểm tra, chưa đủ kết luận đánh giá ảo." />
           {clusters.length === 0 ? (
             <EmptyState compact variant="calm" title="Không có cụm nào" description="Chưa thấy nhóm đánh giá nào giống nhau bất thường." />
           ) : (
@@ -301,10 +307,11 @@ const TrustOverview = () => {
 
       <GlassPanel tone="strong" className="reveal p-5">
         <PanelHeader
-          title="Hàng đợi kiểm duyệt"
+          title="Phản hồi cần rà soát"
           subtitle={health.humanLabelCount > 0 ? `Đã duyệt ${fmtInt(health.humanLabelCount)} phản hồi.` : undefined}
-          right={queue.length > 0 && <Badge tone="med">{queue.length} đang chờ</Badge>}
+          right={queue.length > 0 && <Badge tone="med">{queue.length} đang hiển thị</Badge>}
         />
+        <p className="mb-4 text-sm leading-relaxed text-ink-mid">Đây là các trường hợp hệ thống chưa chắc, không phải danh sách đánh giá ảo. Câu ngắn hoặc lời chê không phải bằng chứng gian lận. Hãy đọc câu gốc và đối chiếu các dấu hiệu bên dưới trước khi gán nhãn.</p>
         {labelError && <p className="mb-3 rounded-ctrl bg-crit/10 px-3 py-2 text-sm text-crit">{labelError}</p>}
         {queue.length === 0 ? (
           <EmptyState compact variant="calm" title="Hàng đợi trống" description="Không còn phản hồi nào cần người đọc lại." />
@@ -318,11 +325,16 @@ const TrustOverview = () => {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-sm font-medium text-ink-hi">{q.author} <span className="font-normal text-ink-lo">trên {q.source}</span></span>
-                        {q.uncertainty != null && <span className="text-xs text-ink-lo">Hệ thống phân vân {Math.round(q.uncertainty * 100)}%</span>}
+                        <Badge tone="med">Chờ người rà soát</Badge>
                       </div>
                       <p className="mt-1.5 text-sm leading-relaxed text-ink-mid">{q.originalText}</p>
+                      <p className="mt-2 text-xs text-ink-mid">
+                        {Number.isFinite(q.rating) && <span>{q.rating}/5 sao. </span>}
+                        {q.verifiedPurchase && <span>Sàn xác nhận đã mua. </span>}
+                        {q.weight > 0 ? 'Vẫn được tính với trọng số giảm trong lúc chờ rà soát.' : q.weight === 0 ? 'Không còn trọng số để tính vào chỉ số.' : 'Chưa có thông tin trọng số.'}
+                      </p>
                       {q.triggeredSignals?.length > 0 && (
-                        <div className="mt-2.5 flex flex-wrap gap-1.5">{q.triggeredSignals.map((s, i) => <Signal key={i} s={s} />)}</div>
+                        <div className="mt-3 flex flex-col gap-3">{q.triggeredSignals.map((s, i) => <Signal key={i} s={s} explain />)}</div>
                       )}
                     </div>
                     {done ? (
@@ -332,8 +344,8 @@ const TrustOverview = () => {
                       </p>
                     ) : (
                       <div className="flex flex-wrap items-start gap-2 lg:w-40 lg:flex-col lg:items-stretch">
-                        <Button size="sm" variant="secondary" icon={CheckCircle2} loading={labelling === q._id} onClick={() => submitLabel(q._id, 'valid')}>Thật</Button>
-                        <Button size="sm" variant="danger" icon={XCircle} disabled={labelling === q._id} onClick={() => submitLabel(q._id, 'inauthentic')}>Đánh giá ảo</Button>
+                        <Button size="sm" variant="secondary" icon={CheckCircle2} loading={labelling === q._id} onClick={() => submitLabel(q._id, 'valid')}>Hợp lệ</Button>
+                        <Button size="sm" variant="danger" icon={XCircle} disabled={labelling === q._id} onClick={() => submitLabel(q._id, 'inauthentic')}>Không xác thực</Button>
                         <Button size="sm" variant="ghost" icon={Ban} disabled={labelling === q._id} onClick={() => submitLabel(q._id, 'spam')}>Rác, quảng cáo</Button>
                       </div>
                     )}

@@ -1,0 +1,50 @@
+.signal-flow {
+  --flow-ink: var(--on-strip);
+  --flow-accent: var(--accent-on-strip);
+  --flow-rule: color-mix(in srgb, var(--flow-accent) 24%, transparent);
+  margin: 0;
+  width: 100%;
+}
+.signal-flow svg { width: 100%; height: auto; display: block; overflow: visible; }
+.signal-flow__paths { fill: none; stroke: var(--flow-rule); stroke-width: 1.5; }
+.signal-flow__surface { fill: color-mix(in srgb, var(--flow-accent) 5%, var(--strip-bg)); stroke: var(--flow-rule); }
+.signal-flow__line { fill: none; stroke: var(--flow-ink); stroke-width: 3; stroke-linecap: round; opacity: .24; }
+.signal-flow__icon { fill: none; stroke: var(--flow-accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.signal-flow__core { fill: var(--strip-bg); stroke: var(--flow-accent); stroke-width: 1.5; }
+.signal-flow__mark path { fill: none; stroke: var(--flow-ink); stroke-width: 5; stroke-linecap: round; }
+.signal-flow__mark rect { fill: var(--logo-dot); }
+.signal-flow__packet, .signal-flow__outbound { fill: var(--flow-accent); opacity: 0; }
+.signal-flow__result { stroke: var(--flow-accent); stroke-width: 4; stroke-linecap: round; transform-origin: 450px 190px; }
+.signal-flow figcaption { display: grid; grid-template-columns: repeat(3, 1fr); color: var(--flow-ink); font-size: var(--fs-sm); font-weight: 500; }
+.signal-flow figcaption span:nth-child(2) { text-align: center; }
+.signal-flow figcaption span:last-child { text-align: right; }
+.signal-flow__note { margin-top: 1rem; color: var(--on-strip-lo); font-size: var(--fs-xs); }
+@media (prefers-reduced-motion: no-preference) {
+  .signal-flow__message { animation: signal-breathe 8s ease-in-out var(--flow-delay) infinite; }
+  .signal-flow__packet { animation: signal-receive 8s var(--ease-in-out) var(--flow-delay) infinite; }
+  .signal-flow__outbound { animation: signal-deliver 8s var(--ease-in-out) infinite; }
+  .signal-flow__result { animation: signal-ready 8s var(--ease-in-out) infinite; }
+}
+.signal-flow[data-running='false'] * { animation-play-state: paused; }
+@keyframes signal-breathe {
+  0%, 100% { transform: translateY(0); opacity: .65; }
+  40%, 65% { transform: translateY(-4px); opacity: 1; }
+}
+@keyframes signal-receive {
+  0%, 12% { transform: translate(144px, var(--flow-y)); opacity: 0; }
+  22% { opacity: 1; }
+  32% { transform: translate(198px, var(--flow-y)); opacity: 1; }
+  46% { transform: translate(198px, 148px); opacity: 1; }
+  60%, 100% { transform: translate(257px, 148px); opacity: 0; }
+}
+@keyframes signal-deliver {
+  0%, 40% { transform: translate(336px, 148px); opacity: 0; }
+  48%, 62% { opacity: 1; }
+  72%, 100% { transform: translate(423px, 148px); opacity: 0; }
+}
+@keyframes signal-ready {
+  0%, 50% { transform: scaleX(.35); opacity: .35; }
+  75%, 90% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(.35); opacity: .35; }
+}
+@media print { .signal-flow * { animation: none !important; } }

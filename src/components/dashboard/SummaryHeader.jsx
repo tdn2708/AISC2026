@@ -67,14 +67,12 @@ const SummaryHeader = ({ stats, todo = [], todoReady = true, loading, error, las
   } else if (top) {
     sentence = (
       <>
-        Hôm nay có {todo.length} việc cần làm{urgentCount ? `, ${urgentCount} việc khẩn` : ''}.
-        {/* Không có việc gấp thì khung "Việc gấp nhất" bên dưới ghi "Hôm nay chưa có việc gấp";
-            câu này gọi việc đứng đầu là "nên làm trước" để hai chỗ không cãi nhau */}
-        {!hasUrgent && <>{' '}Nên làm trước: {topWords(top)}.</>}
+        {hasUrgent ? <>Hôm nay có {todo.length} việc cần xử lý{urgentCount ? `, ${urgentCount} việc khẩn` : ''}.</> : <>Có {todo.length} việc nên theo dõi.</>}
+        {!hasUrgent && <>{' '}Gợi ý xem trước: {topWords(top)}.</>}
       </>
     );
   } else {
-    sentence = 'Hôm nay không có việc nào cần làm. Mọi chỉ số đang trong ngưỡng bình thường.';
+    sentence = 'Chưa có việc đang chờ xử lý.';
   }
 
   // Kho thật chưa có phản hồi nào (shop mới): không có mốc nào để ghi, tránh "Cập nhật 01/01/1970"

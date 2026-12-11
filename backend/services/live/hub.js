@@ -815,6 +815,8 @@ async function loadSession(db, id) {
  * mô phỏng đã đủ trần thì để yên. Trả về danh sách phiên đã nối lại.
  */
 async function autoResume(workspaces, { minutes = Number(process.env.LIVE_AUTO_RESUME_MIN) || 20, now = new Date() } = {}) {
+  // Chạy backend local để kiểm giao diện không được nối lại phiên live của máy chủ thật.
+  if (process.env.LIVE_AUTO_RESUME === '0') return [];
   const since = new Date(now.getTime() - minutes * 60000);
   const resumed = [];
   for (const [ws, db] of Object.entries(workspaces)) {

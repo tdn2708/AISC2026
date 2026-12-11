@@ -1,6 +1,6 @@
-/* Hallmark · shape: scroll story (scroll-craft, grammar "Sổ đối chiếu") · genre: modern-minimal · theme: brand (locked system "Sổ kiểm chứng", palette B) · deal: none, the app's tokens are locked
+/* Hallmark · shape: scroll story · genre: modern-minimal · theme: brand (palette B)
  * hero: split (copy left, three planes of app captures right) · paper: var(--canvas) · accent: var(--accent) · display: Be Vietnam Pro · body: Be Vietnam Pro · nav: minimal, not fixed (logo, one link) · footer: one line inside the close
- * signature: the reconciliation ledger subtracting under the reader's scroll, real figures from /trust/health, landing on the counted figure the app uses · imagery: real app captures in three planes, the team photo · v2.0.0 */
+ * signature: SignalFlow minh họa luồng phản hồi đến hành động, không dùng số demo làm bằng chứng · imagery: ảnh chụp kho mô phỏng có chú thích, ảnh nhóm */
 /* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: P, the hero planes are app captures rather than a photographed scene, by the user's rule (no generated or stock imagery) */
 /* Hallmark · waive 26b · mọi phần tử bấm trên trang là liên kết (Đăng nhập, Xem bản dùng thử, Vào ứng dụng), không có trạng thái tắt; :active có ở hai liên kết trơn, Button tự có · trang Customer Radar không có nút nào chờ điều kiện, thêm trạng thái tắt là thêm một nút không làm gì */
 /* Hallmark · waive 77 · "Nhưng không phải bình luận nào cũng của khách thật" hẹp có chủ đích: khoảng lặng trước phép trừ (BRIEF.md); "Mỗi con số nói rõ nó đứng trên gì" có thanh khớp với đơn hàng và ba dòng bằng chứng · khoảng lặng của Customer Radar phải hẹp hơn đỉnh, nới rộng thì nó ồn như đỉnh */
@@ -302,89 +302,34 @@ html:not(.sc-ready) .lp :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) 
 .lp-scan__corner--tr { top: -0.1rem; right: -0.1rem; }
 .lp-scan__corner--bl { bottom: -0.1rem; left: -0.1rem; }
 
-/* ---------- 3. đỉnh: nền mực, cắt cứng ---------- */
-.lp-peak { background: var(--strip-bg); color: var(--on-strip); }
-/* Chế độ tối (4B): nền tối suốt trang, đỉnh cũng tối; chỉ tờ sổ là giấy sáng (data-theme="light" ở .lp-paper) */
-.lp-peak__stage {
-  display: grid;
-  align-items: center;
-  min-height: 100svh;
-  padding-block: 4rem;
-}
-.lp-peak__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
-  align-items: center;
-  gap: clamp(2rem, 5vw, 5rem);
-}
-/* Sổ chiếm khoảng 57% bề ngang màn 1440 (1A): vùng này rộng hơn khung chữ thường */
-.lp-peak__grid.lp-wrap { max-width: 96rem; }
-.lp-peak .lp-h2 { color: var(--on-strip); max-width: 16ch; }
-.lp-peak__lines {
-  display: grid;
-  margin-top: clamp(1.5rem, 3vw, 2.5rem);
-  font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
-  line-height: 1.45;
-  color: var(--on-strip-mid);
-  max-width: 34ch;
-}
-/* Ba câu chồng cùng một chỗ, đổi theo tiến độ cuộn */
-.lp-peak__lines > p { grid-area: 1 / 1; }
-.lp-peak__lines b { color: var(--on-strip); font-weight: 600; font-variant-numeric: tabular-nums; }
-.lp-source { margin-top: 1.5rem; font-size: 0.875rem; color: var(--on-strip-lo); max-width: 44ch; }
-.lp-peak__sheet { width: 100%; justify-self: end; }
-/* Giấy đặc (không kính, không blur): số liệu phải đọc rõ và trung thực */
-.lp-paper {
-  background: var(--sheet);
-  color: var(--text-hi);
-  border: 1px solid var(--border);
-  border-radius: var(--r-surf);
-  padding: 1.25rem clamp(1rem, 2vw, 1.75rem) 1.25rem;
-}
-.lp-paper__cap { margin-top: 0.9rem; font-size: 0.8125rem; color: var(--text-lo); }
-/* Số cuối 72 đến 96 px ở máy tính */
-.lp .lp-bignum { font-size: clamp(3rem, 2rem + 4vw, 6rem); line-height: 1.1; letter-spacing: -0.02em; }
-.lp .ledger-dot {
-  display: inline-block;
-  width: 0.14em;
-  height: 0.14em;
-  margin-left: 0.1em;
-  border-radius: 50%;
-  background: var(--coral);
-  transition: opacity var(--motion-short) var(--ease-out);
-}
-/* Bình luận mẫu bị gạch ngang dưới từng dòng trừ */
-.lp-ex { font-size: 0.9375rem; line-height: 1.4; color: var(--text-lo); }
-.lp-ex s { text-decoration-line: line-through; text-decoration-thickness: 1px; }
-.lp-ex__meta { display: block; margin-top: 0.1rem; font-size: 0.8125rem; }
-
-/* ---------- 4. bằng chứng ---------- */
-.lp-proof { background: var(--canvas); padding-block: var(--lp-section); }
-.lp-proof__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: clamp(2.5rem, 6vw, 6rem);
-  align-items: start;
-}
-.lp-proof .lp-h2 { max-width: 16ch; }
-.lp-meter { margin: clamp(2rem, 4vw, 3rem) 0 0; }
-/* Nhát cắt nằm trên vỏ bọc, không trên thanh: clip-path tính theo hộp viền */
-.lp-meter__wipe { padding-block: 0.25rem; }
-.lp-meter__track {
-  height: 1.25rem;
-  border-radius: var(--r-mark);
-  overflow: hidden;
-  background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--accent) 45%, transparent) 0 1.5px, transparent 1.5px 5px);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 35%, transparent);
-}
-.lp-meter__fill { height: 100%; background: var(--accent); }
-.lp-meter__cap { margin-top: 1rem; font-size: 1.0625rem; color: var(--text-mid); max-width: 44ch; }
-.lp-meter__cap b { color: var(--text-hi); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Quy trình sản phẩm: khoảng thở, một minh họa động, không bảng số liệu demo. */
+.lp-process { background: var(--strip-bg); color: var(--on-strip); padding-block: clamp(4rem, 8vw, 7rem); }
+.lp-process__grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: center; gap: clamp(3rem, 7vw, 7rem); }
+.lp-process__eyebrow { color: var(--accent-on-strip); font-size: var(--fs-sm); margin-bottom: 1.5rem; }
+.lp-process .lp-h2 { color: var(--on-strip); max-width: 15ch; }
+.lp-process__lede { color: var(--on-strip-mid); font-size: 1.125rem; line-height: 1.7; max-width: 34ch; margin-top: 1.5rem; }
+.lp-process__link { display: inline-flex; min-height: 44px; align-items: center; margin-top: 1.75rem; color: var(--accent-on-strip); text-decoration: underline; text-underline-offset: 5px; border-radius: var(--r-ctrl); font-size: var(--fs-base); }
+.lp-process__link:focus-visible { outline: 2px solid var(--accent-on-strip); outline-offset: 5px; }
+.lp-process__visual { min-width: 0; }
+.lp-process__steps { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; }
+.lp-process__steps li { display: flex; gap: 1.25rem; padding-block: 1rem; border-top: 1px solid color-mix(in srgb, var(--on-strip) 16%, transparent); }
+.lp-process__number { color: var(--accent-on-strip); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; padding-top: .2rem; }
+.lp-process__steps h3 { color: var(--on-strip); font-size: var(--fs-base); font-weight: 500; }
+.lp-process__steps p { color: var(--on-strip-mid); font-size: var(--fs-sm); line-height: 1.6; margin-top: .35rem; }
+.lp-proof { padding-block: var(--lp-section); }
+.lp-proof__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(2.5rem, 6vw, 6rem); align-items: start; }
+.lp-proof .lp-h2 { max-width: 18ch; }
+.lp-proof__lede { color: var(--text-mid); font-size: 1.125rem; line-height: 1.7; max-width: 38ch; margin-top: 1.5rem; }
 .lp-kinds { display: grid; }
 .lp-kind { padding-block: 1.25rem; border-top: 1px solid var(--border); }
 .lp-kind:last-child { border-bottom: 1px solid var(--border); }
-.lp-kind dt { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; font-size: 1.0625rem; }
-.lp-kind dd { margin-top: 0.35rem; color: var(--text-mid); font-size: 1rem; }
+.lp-kind dt { display: flex; align-items: center; gap: .6rem; font-weight: 600; font-size: var(--fs-base); }
+.lp-kind dd { margin-top: .5rem; color: var(--text-mid); font-size: var(--fs-sm); line-height: 1.7; }
+@media (max-width: 767px) {
+  .lp-process__grid, .lp-proof__grid { grid-template-columns: minmax(0, 1fr); }
+  .lp-process__grid { gap: 1.5rem; }
+  .lp-process__lede { font-size: var(--fs-base); }
+}
 
 /* ---------- 5. việc hôm nay: rãnh ngang ---------- */
 .lp-work { background: var(--surface); border-block: 1px solid var(--border-soft); }
@@ -458,26 +403,10 @@ html:not(.sc-ready) .lp :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) 
 .lp-team__rows dt { font-size: 0.875rem; color: var(--text-lo); }
 .lp-team__rows dd { margin-top: 0.2rem; font-size: clamp(1.125rem, 1rem + 0.4vw, 1.3125rem); font-weight: 600; line-height: 1.4; }
 
-/* ---------- 7. chốt: dòng tổng, đứng yên ---------- */
+/* ---------- Lời mời trải nghiệm ---------- */
 .lp-close { background: var(--surface); border-top: 1px solid var(--border-soft); padding-block: var(--lp-section) 2.5rem; }
 .lp-close__inner { max-width: 50rem; margin-inline: 0 auto; }
-.lp-close__total {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-top: 0.75rem;
-  border-top: 3px double var(--text-lo);
-  font-weight: 600;
-  font-size: 1.0625rem;
-}
-.lp-close__num {
-  font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.lp-close .lp-h2 { margin-top: clamp(2.5rem, 5vw, 4rem); max-width: 18ch; }
+.lp-close .lp-h2 { max-width: 18ch; }
 .lp-foot { margin-top: clamp(4rem, 8vw, 6rem); font-size: 0.8125rem; color: var(--text-lo); max-width: 60ch; }
 
 /* ---------- điện thoại: dựng lại bố cục, không thu nhỏ bản máy tính ---------- */
@@ -492,16 +421,8 @@ html:not(.sc-ready) .lp :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) 
   .lp-cost__copy { position: static; }
   .lp-scan__frame { height: 10.5rem; }
   .lp-hero__art { margin-bottom: 2rem; }
-  .lp-peak__grid,
   .lp-proof__grid,
   .lp-team__grid { grid-template-columns: minmax(0, 1fr); }
-  .lp-peak__stage { padding-block: 1.25rem; align-items: start; }
-  .lp-peak__grid { gap: 1.25rem; }
-  .lp-peak .lp-h2 { font-size: 1.5rem; }
-  /* Ba câu kèm lặp lại điều tờ sổ đã nói; bỏ trên điện thoại để cả tờ sổ và dòng chú thích nằm gọn trong khung ghim */
-  .lp-peak__lines { display: none; }
-  .lp-source { margin-top: 0.75rem; font-size: 0.8125rem; }
-  .lp-peak__sheet { justify-self: stretch; max-width: none; }
   /* Ảnh màn hình ngang trên điện thoại: cắt khung đứng, giữ góc trên trái cho chữ đủ to */
   .lp-shot { width: 84vw; }
   .lp-work:not(.is-static) .lp-shot img { aspect-ratio: 4 / 5; object-fit: cover; object-position: left top; }
@@ -512,15 +433,18 @@ html:not(.sc-ready) .lp :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) 
 @media (prefers-reduced-motion: reduce) {
   .lp-plane { transform: none !important; }
   .lp-navlink { transition: none; }
-  .lp-peak__stage { min-height: 0; padding-block: var(--lp-section); }
   /* Engine để chữ dưới màn hình ẩn (opacity 0) tới lúc cuộn tới; giảm chuyển động thì hiện ngay,
      để tìm trong trang, in và ảnh chụp toàn trang đều thấy chữ. Không sửa engine. */
   .lp [data-sc-in], .lp [data-sc-stagger] > * { opacity: 1; transform: none; transition: none; }
 }
-.lp.is-reduced .lp-peak__stage { min-height: 0; padding-block: var(--lp-section); }
-/* Giảm chuyển động: ba câu của đỉnh không đổi theo cuộn nữa, xếp lần lượt */
-.lp.is-reduced .lp-peak__lines { gap: 0.75rem; }
-.lp.is-reduced .lp-peak__lines > p { grid-area: auto; }
 /* Cảnh ghim trượt đi chiếm gần một màn: cảnh kế bớt khoảng đầu để không có màn trống (kiểm cảm xúc F3-07) */
-.lp:not(.is-reduced) .lp-peak + .lp-proof,
 .lp:not(.is-reduced) .lp-work + .lp-team { padding-top: clamp(2rem, 4vw, 3.5rem); }
+
+/* Keep navigation in document flow and reserve its full height. */
+.lp .lp-nav { position: relative; inset: auto; flex-shrink: 0; flex-wrap: wrap; z-index: 4; }
+.lp .lp-brand { position: static; transform: none; flex-shrink: 0; }
+.lp .lp-hero__grid { padding-top: 2rem; }
+.lp .lp-scan__row { position: relative; padding-inline: 1rem; }
+.lp .lp-scan__frame { left: 0; right: 0; background: transparent; }
+.lp .lp-scan__corner { width: 1rem; height: 1.4rem; }
+.lp .lp-scan__meta { flex-wrap: wrap; }

@@ -70,6 +70,7 @@ export const LedgerRun = ({
   evidence,
   mode = 'auto',
   progress = 0,
+  countUp = false,
   duration = MOTION.story,
   title = 'Số liệu này đứng trên gì',
   showLink = true,
@@ -122,7 +123,7 @@ export const LedgerRun = ({
         el.style.transform = r >= 1 ? '' : `translateY(${((1 - r) * 6).toFixed(2)}px)`;
       }
       // whole: số nguyên (chế độ cuộn có thể dừng ở bất kỳ đâu, không để chữ số lưng chừng)
-      const { positions, visible } = rollerPositions(whole ? st.shown : st.remaining, slots);
+      const { positions, visible } = rollerPositions(countUp ? Math.round(run.counted * Math.max(0, Math.min(1, p))) : whole ? st.shown : st.remaining, slots);
       positions.forEach((pos, i) => {
         const strip = stripRefs.current[i];
         if (strip) strip.style.transform = stripTransform(pos);
@@ -141,7 +142,7 @@ export const LedgerRun = ({
         setSettled(st.done);
       }
     },
-    [run, slots, layout]
+    [countUp, run, slots, layout]
   );
 
   const live = mode === 'auto' ? !reduced : mode === 'scroll' && !reduced;

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useReducedMotion } from './useReducedMotion';
 import { routeGate } from './routeGate';
@@ -59,6 +59,8 @@ export const RouteTransition = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const reduced = useReducedMotion();
+  const navigateRef = useRef(navigate);
+  useLayoutEffect(() => { navigateRef.current = navigate; }, [navigate]);
 
   // Trang mới đã gắn vào DOM: cho View Transition chụp trạng thái mới
   useLayoutEffect(() => {
@@ -67,10 +69,13 @@ export const RouteTransition = ({ children }) => {
 
   useEffect(() => {
     if (reduced || !supportsVT()) return undefined;
+    let active = null;
     const onClick = (e) => {
       const to = internalTarget(e);
       if (!to) return;
       e.preventDefault();
+      active?.skipTransition();
+      settlePending();
       const root = document.documentElement;
       root.classList.add('vt-route');
       const vt = document.startViewTransition(
@@ -78,19 +83,27 @@ export const RouteTransition = ({ children }) => {
           new Promise((resolve) => {
             pending = { resolve, timer: setTimeout(settlePending, 600) };
             routeGate.mounting = true;
-            navigate(to);
+            navigateRef.current(to);
           })
       );
+      active = vt;
       // Bị bỏ qua (bấm liên kết khác giữa chừng) thì ready bị từ chối: không phải lỗi
       routeGate.promise = vt.ready.then(() => {}, () => {});
-      vt.finished.finally(() => {
+      const finish = () => {
+        if (active !== vt) return;
+        active = null;
         root.classList.remove('vt-route');
         routeGate.promise = null;
-      });
+      };
+      vt.finished.then(finish, finish);
     };
     document.addEventListener('click', onClick, true);
-    return () => document.removeEventListener('click', onClick, true);
-  }, [navigate, reduced]);
+    return () => {
+      document.removeEventListener('click', onClick, true);
+      active?.skipTransition();
+      settlePending();
+    };
+  }, [reduced]);
 
   return (
     <RoutePane key={location.pathname} reduced={reduced}>

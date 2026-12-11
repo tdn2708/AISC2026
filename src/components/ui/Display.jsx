@@ -20,13 +20,13 @@ export const PageHeader = ({ title, accent, subtitle, actions, meta }) => (
       {subtitle && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-mid">{subtitle}</p>}
       {meta && <div className="mt-2">{meta}</div>}
     </div>
-    {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
   </header>
 );
 
 /** Tiêu đề khu vực: một dòng chữ đậm vừa, không trang trí; `right` cho thao tác phụ */
 export const SectionLabel = ({ children, right, className = '' }) => (
-  <div className={`mb-3 flex items-baseline justify-between gap-3 ${className}`}>
+  <div className={`mb-3 flex flex-wrap items-baseline justify-between gap-3 ${className}`}>
     <h2 className="text-base font-semibold text-ink-hi">{children}</h2>
     {right}
   </div>

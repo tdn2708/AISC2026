@@ -71,6 +71,7 @@ const Composer = ({ onSend, busy = false }) => {
 
       <div className="flex items-end gap-2">
         <textarea
+          data-tour="butler-composer"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={onKeyDown}

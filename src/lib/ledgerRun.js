@@ -68,7 +68,7 @@ export function buildLedgerRun(input) {
   if (!l) return null;
   const subs = [
     { key: 'spam', label: 'Rác, quảng cáo', value: l.spam },
-    { key: 'inauthentic', label: 'Nghi đánh giá ảo', value: l.inauthentic }
+    { key: 'inauthentic', label: 'Tạm loại do nghi vấn', value: l.inauthentic }
   ];
   if (l.pending > 0) subs.push({ key: 'pending', label: l.pendingCounted > 0 ? 'Chờ duyệt, chưa tính' : 'Chờ người duyệt', value: l.pending });
   if (l.aged > 0) subs.push({ key: 'aged', label: 'Quá cũ, không còn trọng số', value: l.aged });

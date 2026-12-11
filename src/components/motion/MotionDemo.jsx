@@ -23,7 +23,7 @@ const REAL = { raw: 4572, spam: 23, inauthentic: 4, pendingNotCounted: 0, pendin
 
 const removedParts = (l) => [
   { name: 'Rác, quảng cáo', value: l.spam },
-  { name: 'Nghi đánh giá ảo', value: l.inauthentic },
+  { name: 'Tạm loại do nghi vấn', value: l.inauthentic },
   { name: 'Chờ duyệt', value: l.pendingNotCounted },
   { name: 'Quá cũ', value: l.aged }
 ];

@@ -1495,6 +1495,55 @@ test('Câu mỉa mai không bị Trust Layer coi là lệch sao (không hạ tr�
   assert.ok(literal.score > 0.5, 'người/mô hình đã kết luận KHÔNG mỉa mai thì lệch sao vẫn tính');
 });
 
+test('Trust: góp ý ở mức 2–4 sao, câu ngắn và nhãn trung tính không tự tạo nghi vấn xác thực', () => {
+  const cases = [
+    ['Giao hàng hơi chậm trừ 1 sao', 4, 'Negative'],
+    ['Giao hang hoi cham tru 1 sao', 4, 'Negative'],
+    ['Máy chạy tốt nhưng đóng gói chưa kỹ', 3, 'Positive'],
+    ['Chất vải đẹp nhưng giao thiếu hàng', 2, 'Positive'],
+    ['Ok', 5, 'Neutral'],
+    ['Ok', 1, 'Positive'],
+    ['Hàng tốt', 1, 'Positive'],
+    ['Âm thanh ồn', 1, 'Negative'],
+  ];
+  for (const [originalText, rating, sentiment] of cases) {
+    const r = trust.starTextMismatch({ originalText, rating, sentiment }, normalizer.normalize(originalText));
+    assert.strictEqual(r.score, 0, `${originalText} (${rating} sao) không đủ căn cứ nghi gian lận`);
+  }
+  for (const [originalText, rating, sentiment] of [
+    ['Sản phẩm rất tốt, chất lượng tuyệt vời, rất hài lòng', 1, 'Positive'],
+    ['Máy hỏng ngay lần đầu sử dụng, yêu cầu hoàn tiền', 5, 'Negative'],
+  ]) {
+    const r = trust.starTextMismatch({ originalText, rating, sentiment }, normalizer.normalize(originalText));
+    assert.ok(r.score > 0.5, 'mâu thuẫn rõ vẫn cần đối chiếu');
+    assert.ok(r.note.includes('chưa kết luận'), 'lý do không được biến dấu hiệu thành kết luận');
+  }
+});
+
+test('Trust: tài khoản mới viết góp ý 4 sao hoặc Ok không bị đẩy vào hàng nghi vấn chỉ vì lệch sao', () => {
+  const now = new Date('2026-12-11T00:00:00Z');
+  const feedbacks = [
+    { _id: 'normal-short', author: 'Khách A', customerId: 'a', originalText: 'Ok', rating: 5, sentiment: 'Neutral', accountAgeDays: 2 },
+    { _id: 'normal-mixed', author: 'Khách B', customerId: 'b', originalText: 'Giao hàng hơi chậm trừ 1 sao', rating: 4, sentiment: 'Negative', accountAgeDays: 3 },
+  ].map((f) => ({ ...f, source: 'Tiki', verifiedPurchase: true, timestamp: now, productName: 'Sản phẩm thử' }));
+  const out = trust.runTrustLayer(feedbacks, { now, orders: [] });
+  for (const item of out.items) {
+    assert.strictEqual(item.trust.band, 'ACCEPTED', item.originalText);
+    assert.ok(item.trust.weight > 0);
+    assert.strictEqual(item.trust.features.starMismatch, 0);
+  }
+  assert.strictEqual(trust.buildReviewQueue(out.items).length, 0);
+});
+
+test('Trust: hàng rà soát giữ dữ kiện sao, chứng từ và trọng số, không lẫn nhãn đã loại', () => {
+  const item = { _id: 'gray', rating: 4, verifiedPurchase: true, originalText: 'Một phản hồi cần đọc lại', trust: { band: 'GRAY_ZONE', weight: 0.12, uncertainty: 0.8, triggeredSignals: [] } };
+  const queue = trust.buildReviewQueue([item, { ...item, _id: 'rejected', trust: { ...item.trust, band: 'LIKELY_INAUTHENTIC', weight: 0 } }]);
+  assert.strictEqual(queue.length, 1);
+  assert.strictEqual(queue[0].rating, 4);
+  assert.strictEqual(queue[0].verifiedPurchase, true);
+  assert.strictEqual(queue[0].weight, 0.12);
+});
+
 test('Các file route nạp được (bắt lỗi cú pháp trước khi máy chủ không khởi động nổi)', () => {
   for (const r of ['../routes/api', '../routes/live']) {
     const router = require(r);

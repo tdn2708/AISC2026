@@ -491,6 +491,7 @@ const RiskCenter = () => {
         actions={tab === 'alerts' && <Button variant="secondary" icon={RotateCcw} onClick={load} loading={loading}>Làm mới</Button>}
       />
 
+      <div data-tour="risk-tabs">
       <Tabs
         className="mb-5"
         value={tab}
@@ -500,6 +501,7 @@ const RiskCenter = () => {
           { value: 'log', label: 'Nhật ký quyết định' }
         ]}
       />
+      </div>
 
       {tab === 'log' ? (
         <DecisionLog focus={selectedId} />

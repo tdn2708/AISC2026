@@ -587,13 +587,9 @@ function detectAccountAnomalies(items) {
 
 /**
  * TÍN HIỆU (4): BẤT NHẤT GIỮA ĐIỂM SAO VÀ NỘI DUNG VĂN BẢN.
- * Người viết thuê thường đặt điểm sao theo yêu cầu nhưng viết nội dung
- * qua loa hoặc lệch nghĩa. Đo bằng độ lệch giữa điểm sao chuẩn hóa và
- * điểm cảm xúc do mô hình ABSA dự đoán.
- *
- * Hai trường hợp là chỉ dấu mạnh:
- *   - 5 sao đi kèm nội dung tiêu cực,
- *   - 1 sao đi kèm nội dung chung chung không nêu được khía cạnh nào.
+ * Chỉ dùng mâu thuẫn rõ ở hai đầu thang sao làm tín hiệu cần đối chiếu.
+ * Nhãn cảm xúc AI có thể sai; câu ngắn, trung tính hoặc trải nghiệm nhiều
+ * mặt ở mức 2–4 sao không đủ căn cứ tạo tín hiệu về độ xác thực.
  */
 function starTextMismatch(fb, normalized) {
   if (!Number.isFinite(fb.rating)) {
@@ -611,6 +607,16 @@ function starTextMismatch(fb, normalized) {
     return { score: 0, available: true, note: 'Lệch sao do mỉa mai, không tính là bất nhất' };
   }
 
+  // Một nhãn cảm xúc cho cả câu không mô tả hết cách khách chấm sao.
+  // 4 sao kèm góp ý (hoặc 2–3 sao có điểm khen) là trải nghiệm nhiều mặt.
+  // Câu ít thông tin và nhãn trung tính cũng không đủ căn cứ suy ra gian lận.
+  if (runSpamFilter(fb, normalized).lowInfo || fb.sentiment === 'Neutral') {
+    return { score: 0, available: false, note: 'Nội dung chưa đủ rõ để đối chiếu số sao; không tính là dấu hiệu không xác thực' };
+  }
+  if (fb.rating > 1 && fb.rating < 5) {
+    return { score: 0, available: true, note: 'Điểm sao ở giữa thang có thể phản ánh cả điểm hài lòng và chưa hài lòng' };
+  }
+
   const starPolarity = (fb.rating - 3) / 2; // 1 sao -> -1, 5 sao -> +1
   const sentimentPolarity =
     fb.sentiment === 'Positive' ? 1 : fb.sentiment === 'Negative' ? -1 : 0;
@@ -621,19 +627,11 @@ function starTextMismatch(fb, normalized) {
   const rawGap = Math.abs(starPolarity - sentimentPolarity) / 2; // [0,1]
   const gap = Math.max(0, (rawGap - 0.25) / 0.75);
 
-  // 1 sao nhưng nội dung chung chung, không nêu khía cạnh nào cụ thể
-  const vague =
-    fb.rating <= 2 &&
-    normalized.syllables < 8 &&
-    !/(chậm|hỏng|lỗi|móp|vỡ|thiếu|mất|đắt|thái độ|hoàn tiền)/.test(normalized.normalized);
-
-  const score = Math.min(1, gap + (vague ? 0.4 : 0));
+  const score = Math.min(1, gap);
   const notes = [];
   if (fb.rating === 5 && fb.sentiment === 'Negative') notes.push('5 sao nhưng nội dung tiêu cực');
   if (fb.rating === 1 && fb.sentiment === 'Positive') notes.push('1 sao nhưng nội dung tích cực');
-  if (vague) notes.push('Điểm sao thấp nhưng nội dung không nêu khía cạnh cụ thể');
-
-  return { score, available: true, note: notes.join('; ') || null };
+  return { score, available: true, note: notes.length ? `${notes.join('; ')} theo nhãn cảm xúc AI. Cần đọc lại câu gốc; riêng dấu hiệu này chưa kết luận được đánh giá không xác thực.` : null };
 }
 
 /**
@@ -779,14 +777,14 @@ function authenticityBand(A) {
   if (A >= AUTHENTICITY_BANDS.reject) {
     return {
       band: 'LIKELY_INAUTHENTIC',
-      labelVi: 'Nhiều khả năng không xác thực',
+      labelVi: 'Nghi vấn độ xác thực, chưa kết luận',
       action: 'Loại khỏi mọi phép tính chỉ số; vẫn lưu để phục vụ báo cáo và truy vết'
     };
   }
   if (A >= AUTHENTICITY_BANDS.gray) {
     return {
       band: 'GRAY_ZONE',
-      labelVi: 'Vùng xám',
+      labelVi: 'Cần người rà soát',
       action: 'Đưa vào hàng đợi kiểm duyệt của người dùng; tạm giữ trọng số giảm'
     };
   }
@@ -1006,7 +1004,9 @@ function runTrustLayer(feedbacks, options = {}) {
       triggered.push({
         signal: 'Bất thường hành vi tài khoản',
         value: Number(accountFeature.toFixed(2)),
-        detail: 'Isolation Forest trên tuổi tài khoản, tần suất, tỉ lệ đánh giá cực trị, độ đều đặn'
+        detail: Number.isFinite(it.accountAgeDays) && it.accountAgeDays < NEW_ACCOUNT_DAYS
+          ? `Tuổi tài khoản được ghi nhận là ${it.accountAgeDays} ngày khi viết đánh giá. Tài khoản mới cần đối chiếu thêm, không đồng nghĩa với đánh giá ảo.`
+          : 'Lịch sử đăng có khác biệt so với nhóm so sánh về tần suất, số sao hoặc khoảng cách giữa các lần đăng. Đây là dấu hiệu thống kê cần đối chiếu, chưa phải bằng chứng gian lận.'
       });
     }
     if (star.score > 0.2) {
@@ -1268,6 +1268,11 @@ function buildReviewQueue(items, limit = 50) {
       productName: it.productName,
       originalText: it.originalText,
       timestamp: it.timestamp,
+      rating: it.rating,
+      sentiment: it.sentiment,
+      weight: it.trust.weight,
+      lowInfo: it.trust.lowInfo,
+      verifiedPurchase: it.verifiedPurchase === true,
       authenticityScore: it.trust.authenticityScore,
       uncertainty: it.trust.uncertainty,
       tier: it.trust.tier,

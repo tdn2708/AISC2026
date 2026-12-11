@@ -38,9 +38,9 @@ const ALIAS = { outline: 'secondary', soft: 'secondary' };
 const PRESSED = 'border border-accent bg-accent-dim text-accent-hi';
 
 const SIZE = {
-  sm: 'h-8 pointer-coarse:h-10 gap-1.5 px-3 text-xs',
-  md: 'h-10 gap-2 px-4 text-sm',
-  lg: 'h-12 gap-2 px-5 text-base'
+  sm: 'min-h-8 pointer-coarse:min-h-10 gap-1.5 px-3 text-xs',
+  md: 'min-h-10 gap-2 px-4 text-sm',
+  lg: 'min-h-12 gap-2 px-5 text-base'
 };
 /** Nút chữ: không đệm ngang để thẳng mép với chữ quanh nó, nhưng vẫn cao tối thiểu 32px cho dễ bấm */
 const LINK_SIZE = { sm: 'min-h-8 pointer-coarse:min-h-10 gap-1 text-xs', md: 'min-h-8 pointer-coarse:min-h-10 gap-1 text-sm', lg: 'min-h-10 gap-1.5 text-base' };
@@ -66,11 +66,12 @@ export const Button = ({
   const box = isLink ? `${LINK_SIZE[size] || LINK_SIZE.md} rounded-ctrl` : `${SIZE[size] || SIZE.md} rounded-ctrl`;
   return (
     <Tag
+      data-motion-button={isLink ? undefined : ''}
       type={Tag === 'button' ? rest.type || 'button' : undefined}
       disabled={Tag === 'button' ? disabled || loading : undefined}
       aria-busy={loading || undefined}
       aria-pressed={pressed === undefined ? undefined : !!pressed}
-      className={`inline-flex shrink-0 items-center justify-center font-semibold whitespace-nowrap transition-[background-color,color,border-color] duration-micro ease-out disabled:cursor-not-allowed disabled:opacity-55 ${look} ${box} ${block ? 'w-full' : ''} ${className}`}
+      className={`inline-flex min-w-0 max-w-full items-center justify-center font-semibold whitespace-normal [overflow-wrap:anywhere] [&>svg]:shrink-0 transition-[background-color,color,border-color] duration-micro ease-out disabled:cursor-not-allowed disabled:opacity-55 ${look} ${box} ${block ? 'w-full' : ''} ${className}`}
       {...rest}
     >
       {loading ? <Loader2 size={iconSize} className="keep-motion animate-spin" aria-hidden="true" /> : Icon && <Icon size={iconSize} aria-hidden="true" />}

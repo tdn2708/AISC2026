@@ -181,7 +181,7 @@ export const sarcasmTag = (f) => {
 
 /** Nhãn ngắn cho phản hồi KHÔNG được tính vào chỉ số */
 export const exclusionLabel = (t = {}) =>
-  t.band === 'SPAM' ? 'Rác, quảng cáo' : t.band === 'LIKELY_INAUTHENTIC' ? 'Nghi đánh giá ảo' : 'Quá cũ, không tính';
+  t.band === 'SPAM' ? 'Rác, quảng cáo' : t.band === 'LIKELY_INAUTHENTIC' ? 'Tạm loại do nghi vấn' : 'Quá cũ, không tính';
 
 export const SYNC_SOURCE_LABEL = {
   collect: 'thu thập Tiki',

@@ -1,37 +1,34 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-
-/**
- * Lớp không khí (K1-03): ba vùng sáng navy và xanh polo rất nhẹ phía sau app, để lớp kính có
- * thứ mà làm mờ. Không san hô, không tím. CSS ở index.css (.atmos): trôi theo cuộn của
- * main.main-content bằng animation-timeline; giảm chuyển động thì đứng yên; giảm trong suốt hoặc
- * tắt kính thì ẩn. Chỉ gắn trong vùng app, không ở trang giới thiệu.
- *
- * Bố cục (data-atmos) theo route để các trang không giống hệt nhau; trang nào cần bố cục khác
- * thì sửa bảng này.
- */
-const ATMOS_BY_ROUTE = {
-  '/dashboard': 'dashboard',
-  '/insights': 'data',
-  '/analytics': 'data',
-  '/risk': 'data',
-  '/feedbacks': 'work',
-  '/live': 'work',
-  '/data': 'work',
-  '/trust': 'quiet',
-  '/reports': 'quiet',
-  '/settings': 'quiet',
-  '/lab': 'quiet',
-};
 
 const AppAtmosphere = () => {
   const { pathname } = useLocation();
+  const [hidden, setHidden] = useState(() => document.hidden);
+  useEffect(() => {
+    const update = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', update);
+    return () => document.removeEventListener('visibilitychange', update);
+  }, []);
+  const mode = pathname === '/' ? 'story'
+    : ['/auth', '/login', '/signup'].includes(pathname) ? 'welcome'
+    : ['/reports', '/settings', '/trust', '/dieu-khoan', '/chinh-sach-du-lieu'].includes(pathname) ? 'quiet' : 'work';
   return (
-    <div className="atmos" data-atmos={ATMOS_BY_ROUTE[pathname] || 'dashboard'} aria-hidden="true">
-      <i />
-      <i />
-      <i />
-    </div>
+      <div className="atmos" data-atmos={mode} data-paused={hidden} aria-hidden="true">
+        <i /><i /><i /><span className="atmos-grid" />
+        <svg className="atmos-contours" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" focusable="false">
+          <g>
+            <path d="M-240 740C180 820 220 80 760 180S1210 840 1660 180" />
+            <path d="M-240 790C180 870 220 130 760 230S1210 890 1660 230" />
+            <path d="M-240 840C180 920 220 180 760 280S1210 940 1660 280" />
+          </g>
+        </svg>
+        <span className="atmos-streams"><b /><b /><b /></span>
+        <span className="atmos-particles">
+          {Array.from({ length: 9 }, (_, index) => (
+            <b key={index} style={{ '--particle-x': `${8 + (index * 37) % 86}%`, '--particle-y': `${12 + (index * 23) % 76}%`, '--delay': `${-index * 1.7}s` }} />
+          ))}
+        </span>
+      </div>
   );
 };
 
