@@ -376,6 +376,14 @@ Lỗi sẵn có F0 phát hiện (giao cho khung tương ứng):
 
 ## 8. Bảng trạng thái
 
+UI-12-12b: xong local, chưa push. Tóm tắt light mode xanh lam nhạt/chữ navy/nút xanh đậm; dark giữ nguyên.
+
+UI-12-12a: xong bản local, chờ duyệt. Hiệu ứng đổi sáng/tối quét ngang 680ms, hai chiều ngược nhau; hỗ trợ giảm chuyển động và xử lý bấm nhanh/chuyển trang. Chưa push.
+
+UI-12-11h: xong bản local, chờ duyệt. Sửa trạng thái chi tiết còn giữ khi đổi về Chủ shop, nhãn chế độ rõ ràng, thêm trang công cụ cho bản Đầy đủ; thanh lọc ghim không còn khe hở lộ nội dung.
+
+UI-12-11g (11/12/2026): xong bản local, chờ duyệt. Làm mềm các panel/control bên trong, bảng màu xanh lam/mint/ấm theo cụm, tóm tắt navy, chuyển động hiện một lần theo cuộn và dấu thương hiệu lặp có tạm dừng. Không push trước khi người dùng đồng ý.
+
 Trạng thái: `chờ` (chưa đủ phụ thuộc), `sẵn sàng`, `đang làm (agent, ngày)`, `xong (chờ duyệt)`, `xong`, `bỏ`.
 
 | ID | Trạng thái | Commit | Ghi chú |
@@ -420,12 +428,46 @@ Trạng thái: `chờ` (chưa đủ phụ thuộc), `sẵn sàng`, `đang làm (
 | F8-09d | xong (chờ duyệt) | 8203cbc | người dùng chọn 3A; bỏ avatar chữ cái ở 5 chỗ; thanh bên dùng LogoMark + "Chủ shop"; lớp `.fb-avatar` còn dư trong index.css (mục 10) |
 | F8-09e | bỏ (lúc này) | | người dùng chọn 5B: chờ thêm mẫu người duyệt (đang 31 mẫu) |
 | F9-01 đến F9-02 | chờ | | |
+| UI-12-11d | xong trên local | chưa commit | Khung auth desktop cao đúng cửa sổ; minh họa co theo chiều cao, hết cuộn thừa trên laptop. Chỉ biểu mẫu cuộn khi không đủ chỗ; điện thoại vẫn cuộn được khi bàn phím mở. |
+| UI-12-11e | xong trên local | chưa commit | Hướng dẫn trực tiếp 6 bước: khoanh sáng đúng vùng thao tác, làm mờ nền, lời hướng dẫn có mũi trỏ bên cạnh. Bám vùng khi cuộn/đổi cỡ, tự mở menu điện thoại ở bước chọn kho. Chỉ Bỏ qua tất cả đóng; nhớ bước theo tài khoản, mở lại từ Topbar. |
+| UI-12-11f | xong trên local | chưa commit | Sửa dấu hiệu lệch sao gây nghi oan câu ngắn và trải nghiệm 2–4 sao; phân biệt chờ rà soát với tạm loại, hiện lý do dễ đọc. Tổng quan phân biệt Nên làm với Gấp/Khẩn; không khẳng định cảnh báo biến mất sau lọc là cảnh báo sai. |
+| UI-12-11c | xong trên local | chưa commit | Thay sổ công khai và bảng số auth bằng SignalFlow SVG/CSS lặp 8 giây. Bỏ tỷ lệ demo và dòng tổng cuối landing; không gọi API số liệu tại các trang này. Bố cục auth gọn, kiểm 1440/390 px, sáng/tối, giảm chuyển động và đăng nhập thật thành công. |
+| UI-12-11 | xong trên local | chưa commit | Tiếp tục yêu cầu chat AISC2026 ngày 10/12: nền tự chạy trên các route, đường tín hiệu và dải sáng theo nhóm trang; sửa lớp nền bảng giá che hiệu ứng; không ghim sổ khi nội dung cao hơn màn hình; giữ bộ đếm tăng và khung quét bám dòng. Kiểm chứng và giới hạn ở nhật ký ngày 11/12. |
+| UI-12-11b | xong trên local | chưa commit | Sửa tiếp theo ảnh người dùng: trả trình duyệt về kích thước cửa sổ thật, khung auth phủ hết ngang, căn giữa biểu mẫu, thêm khoảng cách logo và nội dung khi có sổ thật. Backend local 5000 đã kết nối, tài khoản mẫu đăng nhập 200 và Tổng quan tải dữ liệu thành công. |
 
 (Khi một khung bắt đầu, tách dòng gộp thành từng ID.)
 
 ## 9. Nhật ký bàn giao
 
+- 2026-12-12 | Push UI-12-11g/h, UI-12-12a/b | Codex | befa759 | Người dùng đã duyệt push. Đưa 18 file mã giao diện lên origin/main: palette và chuyển động, chế độ Chủ shop/Đầy đủ, thanh lọc ghim, quét đổi theme và tóm tắt light mode | Build/lint/diff-check và quét bí mật đạt; cây mã cherry-pick khớp bản đã kiểm; ls-remote xác nhận main ở befa759205a4e211ac449e93b12b94ff0bb225cc | Ghi chú thiết kế/kế hoạch giữ local theo quy tắc repo. Chưa xác minh trạng thái triển khai tự động.
+
+- 2026-12-12 | UI-12-12b | Codex | chưa commit | Đổi palette riêng cho khối tóm tắt light mode theo yêu cầu; giữ dark mode và kích thước | Build/diff-check đạt; Playwright xác minh màu hai theme, khung cùng kích thước, chuyển theme cả hai chiều, mobile 390px không tràn. Đã xem ảnh `.hallmark/summary-light-fixed.png` và `summary-light-mobile.png` | Chưa push.
+
+- 2026-12-12 | UI-12-12a | Codex | chưa commit | Thêm View Transition đổi theme toàn màn hình, clip-path cạnh chéo 680ms; dùng store chung, đồng bộ ảnh chụp với React. Chốt lượt cũ trước khi bấm tiếp/điều hướng, dừng khi tab ẩn hoặc bật giảm chuyển động, fallback đổi ngay khi thiếu API | Build/lint đạt (43 cảnh báo có sẵn). Playwright qua nút giao diện: cả hai chiều, bấm tối/sáng/tối liên tiếp, chuyển trang giữa hiệu ứng, giảm chuyển động không tạo animation, thiếu API vẫn đổi được, tải lại nhớ lựa chọn; không lỗi JavaScript. Ảnh giữa lượt `.hallmark/theme-sweep-*-mid.png` | Chưa push, chờ duyệt.
+
+- 2026-12-11 | UI-12-11h | Codex | chưa commit | Tái hiện lỗi mở chi tiết rồi đổi Đầy đủ sang Chủ shop vẫn còn biểu đồ. Sửa reset chi tiết, thêm nút ẩn, nhãn đang dùng và thứ tự chỉ số theo chế độ; Đầy đủ có 13 lối vào, Chủ shop mặc định 6. Thanh lọc ghim sát thanh trên, nền đặc che lề và khe; trên mobile không giữ khoảng chừa thanh lọc | Playwright với API thật: chuyển qua lại đúng chế độ, Chủ shop không còn StoreHealth sau khi trở lại; Đầy đủ đặt StoreHealth trước việc hôm nay. Khe giữa Topbar/bộ lọc 0px, menu nguồn còn bấm được, 390px không ghim bộ lọc. Build/lint đạt, không lỗi JavaScript. Ảnh `.hallmark/mode-filter-fixed-dark.png` | Chưa push, giữ yêu cầu chờ người dùng duyệt.
+
+- 2026-12-11 | UI-12-11g | Codex | chưa commit | Làm mềm giao diện trong app: bo góc và bóng nhẹ theo token, header theo nhóm màu, Tổng quan nền navy, nhóm công việc tông ấm, giá trị/độ tin dữ liệu mint, vùng tìm/lọc phản hồi xanh nhạt. Hook hiện khối dưới màn đầu một lần khi cuộn, dấu thương hiệu lặp 9 giây có dừng ngoài màn hình/tab ẩn; tôn trọng giảm chuyển động | Build và lint đạt (còn cảnh báo có sẵn); xem ảnh thực desktop/mobile/sáng/tối của Tổng quan, Tin cậy dữ liệu và Phản hồi. Kiểm animation cuộn 620ms, cuộn lại không phát lại, loop dừng khi ra khỏi màn hình. Ảnh `.hallmark/polish-*.png` | Chỉ thay giao diện, không sửa công thức hay bản ghi dữ liệu. Theo yêu cầu mới: CHƯA PUSH, chờ người dùng duyệt.
+
+- 2026-12-11 | Push giao diện và độ tin cậy | Codex | `1d2f4af` trên `main` | Người dùng yêu cầu push khi các kiểm tra đạt. Đã đưa 36 file code của các mục UI-12-11 đến UI-12-11f lên GitHub qua worktree sạch; tài liệu thiết kế và nhật ký giữ local theo CLAUDE.md | Trước push: 299 test backend đạt, 33 yêu cầu đủ, 14 test sổ đạt, build/lint/diff-check qua; verify mô phỏng 6/6 sự cố và 0% loại nhầm nền; quét stage không thấy bí mật. Push fast-forward `8c8c7b5` đến `1d2f4af` thành công | Chưa xác minh trạng thái triển khai tự động trên hosting.
+
+- 2026-12-11 | UI-12-11f | Codex | chưa commit | Kiểm API thật thấy “Giao hàng hơi chậm trừ 1 sao” (4 sao, Negative) và một câu “Ok” nằm GRAY_ZONE do kết hợp lệch sao với tuổi tài khoản. Bỏ tín hiệu lệch sao khi câu ít thông tin/trung tính hoặc 2–4 sao; bỏ cộng điểm chỉ vì câu ngắn. Giữ mâu thuẫn rõ 1/5 sao và các dấu hiệu độc lập. Hàng rà soát có số sao, chứng từ, trạng thái trọng số, lý do hiện trực tiếp; bỏ phần trăm “phân vân”, nút đổi thành Hợp lệ/Không xác thực; nhãn phễu và báo cáo thống nhất “Tạm loại do nghi vấn”. Tổng quan dùng “Có … việc nên theo dõi”, “Gợi ý xem trước” và “Chưa có việc ở mức Gấp hoặc Khẩn” | 299 test backend đạt (3 test hồi quy mới), 14 test sổ đạt, build/lint/diff-check đạt. Verify dữ liệu mô phỏng: 6/6 sự cố, 0% loại nhầm nền. API local sau restart: hàng chờ 94 còn 75, hai câu đã ra khỏi hàng chờ; câu giao chậm ACCEPTED, điểm nghi vấn 0,4593 còn 0,1161. Playwright kiểm Tổng quan/Tin cậy dữ liệu và ảnh 390 px không tràn ngang, `.hallmark/wording-*.png` | Chưa push/deploy; không sửa bản ghi hay gán nhãn người duyệt trên DB thật. Backend local 5000 đã nạp bản mới, tác vụ tự động vẫn tắt.
+
+- 2026-12-11 | UI-12-11e kiểm tra spotlight | Codex | chưa commit | Bổ sung nút Xem vùng được hướng dẫn khi điểm neo bị cuộn khuất hoặc menu bị đóng; theo dõi cả chuyển động menu và vùng bị Topbar che | Build/lint/diff-check đạt. Kiểm context giả với API 503: menu đóng/mở lại, quay về điểm neo sau cuộn, tải lại giữ bước, lỗi tải Quản gia vẫn sang bước kế được, Escape và bước cuối không tự đóng. Đã xem ảnh desktop/mobile/sáng/tối; kiểm tương tác thật chỉ đọc dữ liệu và chọn tab/tìm kiếm, không gửi tin hay thay đổi dữ liệu backend | Chưa push.
+
+- 2026-12-11 | UI-12-11e hướng dẫn tại chỗ | Codex | chưa commit | Theo yêu cầu người dùng, thay thanh hướng dẫn bằng spotlight và popover neo vào vùng thật: chọn kho, tab nạp dữ liệu, ô tìm phản hồi, tab cảnh báo, ô chat Quản gia, nút Hỏi dữ liệu. Portal không chiếm chỗ trên trang; vùng sáng vẫn thao tác được, dropdown chọn kho cũng được khoanh sáng. Tự chọn vị trí tránh đè điểm neo, co chiều cao ở màn thấp, theo dõi cuộn/resize/menu; không tự tắt ở bước cuối, Escape hoặc bấm ngoài | Playwright: 6/6 điểm neo desktop, 6/6 trên mobile sau sửa thứ tự mở menu; chọn kho, chọn tab, nhập tìm kiếm dùng được; 320×450 không tràn/đè điểm neo; bỏ qua và tải lại vẫn ẩn. Ảnh `.hallmark/tour-spotlight-*.png` | Tiến độ lưu theo tài khoản trên trình duyệt, chưa push.
+
+- 2026-12-11 | UI-12-11e sửa vị trí | Codex | chưa commit | Người dùng không thấy hướng dẫn vì khung nội dung đang cuộn 1300 px, hướng dẫn nằm ngoài màn hình. Ghim dưới Topbar, trên thanh lọc; giới hạn chiều cao và cho cuộn riêng ở màn thấp để vẫn bấm được Bỏ qua tất cả | Kiểm desktop 1440×900, mobile 390×844 và 390×450 tại vị trí cuộn 1300 px; hướng dẫn còn trong màn hình, không tràn ngang, Tiếp theo/Bỏ qua hoạt động; build đạt | Chưa push.
+
+- 2026-12-11 | UI-12-11e | Codex | chưa commit | Thêm hướng dẫn 6 bước sau đăng nhập: Tổng quan, Nguồn dữ liệu, Phản hồi, Cảnh báo, Quản gia và lối tắt hỗ trợ. Tiếp theo/Quay lại mở đúng trang; chuyển trang thủ công không mất bước; chỉ Bỏ qua tất cả đóng hướng dẫn, mở lại bằng biểu tượng sách ở Topbar. Lưu theo tài khoản trên trình duyệt, có bộ nhớ dự phòng khi không ghi được localStorage; không hiện trong auth/admin hoặc khi buộc đổi mật khẩu | Build/lint/diff-check đạt; Playwright đăng nhập mẫu thật, đi đủ 6 bước, tải lại giữ bước và trạng thái bỏ qua, mở lại, điều hướng thủ công; ảnh sáng/tối/390 px trong `.hallmark/tour-*.png`; không tràn ngang ở 320/390 px | Chưa push; tiến độ không đồng bộ giữa thiết bị.
+
 Mẫu một dòng: `YYYY-MM-DD | ID | agent | commit | đã làm | đã kiểm | còn dở`
+
+- 2026-12-11 | UI-12-11e kiểm tra bổ sung | Codex | chưa commit | Kiểm trạng thái hướng dẫn bằng tài khoản giả trong browser context riêng, API chặn bằng 503 | Hai tài khoản có tiến độ độc lập; trở lại tài khoản đầu vẫn giữ bỏ qua; localStorage báo QuotaExceeded vẫn Tiếp theo và Bỏ qua được trong phiên; JSON hỏng về bước đầu, chỉ số vượt giới hạn về bước cuối. Không ghi dữ liệu backend | Khi trình duyệt cấm lưu, tiến độ chỉ giữ trong bộ nhớ tab đến lúc tải lại.
+
+- 2026-12-11 | UI-12-11d | Codex | chưa commit | Sửa chiều cao tối thiểu của panel thương hiệu gây dư 44 px trên màn 1530×770; auth desktop dùng 100dvh, panel co theo chiều cao, form cuộn riêng khi cần | Playwright: login 1530×770, 1440×900, 1366×650 không cuộn trang hoặc form; 1366×500 và signup 1366×650 chỉ form cuộn; mobile 390×844 không cuộn thừa, 390×450 vẫn tới được cuối form. Ảnh `.hallmark/login-no-scroll.png` | chưa push.
+
+- 2026-12-11 | UI-12-11 | Codex | chưa commit | Khôi phục yêu cầu cuối của chat AISC2026, hoàn thiện bản giao diện đang sửa; nền CSS/SVG tự chạy, không nút phát; tạm dừng khi tab ẩn, tôn trọng giảm chuyển động và tắt kính; bảng giá dùng nền chung; cảnh sổ chỉ ghim khi vừa màn hình, dọn chiều cao khung quét khi tháo hiệu ứng | Build đạt, lint không lỗi; 14/14 test sổ đạt; Playwright kiểm nền thực sự đổi theo thời gian, sáng/tối, 1440 và 390 px; logo không đè tiêu đề, khung quét lệch dưới 1 px, tiến độ 0,100 → 0,381 → 0,775 → 1,000 và không giảm khi cuộn ngược; giảm chuyển động không còn animation nền chạy | Kiểm trang nội bộ bằng phiên giả và API giả lỗi 503, không xác minh dữ liệu hay đăng nhập máy chủ thật; frontend local cổng 5199, chưa push bản giao diện này.
 
 - 2026-11-12 | — | điều phối | — | viết kế hoạch này; cất ảnh nhóm vào `.hallmark/team/nhom-customer-radar.png` | — | chờ người dùng trả lời mục 11
 - 2026-11-12 | F0-04 | điều phối | — | người dùng chốt: màu B, ảnh nhóm công khai (5 tên ở mục 11), có trang `/`, không ảnh AI | — | giao F0-01..03 cho QA, F1-01 cho hệ thiết kế
@@ -501,6 +543,12 @@ Mẫu một dòng: `YYYY-MM-DD | ID | agent | commit | đã làm | đã kiểm |
 6. Chạy agent Opus lần lượt hoặc tối đa 2 con song song: hai con Opus song song đã chạm hạn mức 5 giờ một lần (12/11), và một lần nữa lúc F4/F5 (mở lại 20:10).
 7. Chọn model để tiết kiệm hạn mức (người dùng yêu cầu 12/11 tối): Opus cho việc cần óc thiết kế (F4/F5 chữ ký phép trừ, F8-06 đánh giá cuối); Sonnet cho việc làm theo mẫu đã rõ (F6, F7-01..04, F7-05 chữ, F3-03 chụp lại ảnh, F8-01..05 QA). Agent dừng giữa chừng vì hạn mức thì gọi chạy tiếp (SendMessage) thay vì mở agent mới.
 8. Hai agent song song cùng thư mục: con thứ hai dùng backend cổng 5001 + Vite 5299 với `VITE_API_URL=http://127.0.0.1:5001/api` (backend mở CORS), build ra scratchpad (`--outDir`), không `git add -A`.
+
+- 2026-12-11 | UI-12-11 kiểm tra bổ sung | Codex | chưa commit | Tab đổi bằng chuột và phím mũi tên đúng, vạch chọn lệch dưới 1 px; Modal và Drawer mở/đóng bằng Esc; chuyển từ bộ giao diện sang Tổng quan kết thúc hiệu ứng, không kẹt lớp `vt-route`, không có lỗi JavaScript | API giả lỗi 503 trên trình duyệt riêng | chưa xác minh backend thật.
+
+- 2026-12-11 | UI-12-11b | Codex | chưa commit | Khung auth phủ đúng bề rộng cửa sổ, căn giữa biểu mẫu, logo cách nội dung ít nhất 32 px; tắt giả lập kích thước trên tab người dùng. Backend chạy ở 5000 với `AUTO_COLLECT=0`, `BUTLER=0`, `LIVE_FOLLOW=0`, `LIVE_AUTO_RESUME=0`; thêm cờ `LIVE_AUTO_RESUME` để local không tự nối phiên live chung | Đăng nhập mẫu thật trả 200, chuyển Tổng quan và tải dữ liệu API thật; kiểm 1530/390 px, không tràn ngang; build đạt, kiểm cú pháp hub đạt. Ảnh `.hallmark/auth-backend-fixed.png` | chưa push. Kết quả này thay thế giới hạn chưa kết nối backend của lượt UI-12-11 trước.
+
+- 2026-12-11 | UI-12-11c | Codex | chưa commit | Tham khảo lại bố cục và animation Teralo theo yêu cầu. Thêm SignalFlow dùng chung, dựng lại phần quy trình và khung auth; không hiển thị sổ hoặc tỷ lệ demo trong các khối này. Sửa tham chiếu `num`/`sourceLine` còn sót ở footer gây trắng trang | Playwright: không lỗi JS trên `/`, `/auth`, `/login`, `/signup`; không tràn ngang ở 390 px; animation thực sự chuyển động, giảm chuyển động còn 0 animation chạy; không gọi `/trust/health` ở landing/auth; đăng nhập mẫu thật vào Tổng quan; ảnh `.hallmark/login-signal.png`, `.hallmark/landing-process.png`, `.hallmark/process-mobile.png`, `.hallmark/login-signal-dark.png` | chưa push; screenshot sản phẩm và ví dụ ngoài khối quy trình vẫn ghi rõ nguồn mô phỏng.
 
 ## 10. Đề xuất đổi kế hoạch
 
