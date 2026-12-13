@@ -376,6 +376,10 @@ Lỗi sẵn có F0 phát hiện (giao cho khung tương ứng):
 
 ## 8. Bảng trạng thái
 
+DATA-12-13: xong cập nhật và đối soát; đã push `b7cf18e` lên `main` theo yêu cầu người dùng. Chỉ còn kho thật; demo đã sao lưu/xóa (0 collection). Rà soát 5.668 bản ghi, cập nhật 4.307 nhãn LLM, giữ 667 nhãn người; 935 bản ghi còn cần duyệt, không tuyên bố đã đúng toàn bộ. Có L3 tăng 204 lên 254. Giao diện hàng duyệt nêu lý do, trang giới thiệu dùng ảnh/phản hồi thật.
+
+UI-12-12c: xong, đã push `b7cf18e`. Gom thanh bên theo nhóm đóng/mở, giữ liên kết trang hiện tại, gọn phần kho/chế độ/trạng thái; không giảm cỡ chữ.
+
 UI-12-12b: xong local, chưa push. Tóm tắt light mode xanh lam nhạt/chữ navy/nút xanh đậm; dark giữ nguyên.
 
 UI-12-12a: xong bản local, chờ duyệt. Hiệu ứng đổi sáng/tối quét ngang 680ms, hai chiều ngược nhau; hỗ trợ giảm chuyển động và xử lý bấm nhanh/chuyển trang. Chưa push.
@@ -438,6 +442,12 @@ Trạng thái: `chờ` (chưa đủ phụ thuộc), `sẵn sàng`, `đang làm (
 (Khi một khung bắt đầu, tách dòng gộp thành từng ID.)
 
 ## 9. Nhật ký bàn giao
+
+- 2026-12-13 | Push DATA-12-13 và UI-12-12c | Codex | `b7cf18e` trên `main` | Người dùng yêu cầu push. Cherry-pick 44 file mã/ảnh sang worktree sạch từ origin/main; không đưa ghi chú local hoặc sao lưu dữ liệu lên GitHub. Quét diff stage không thấy mẫu bí mật hoặc file dữ liệu cấm | Mã push khớp nguyên bản đã kiểm: 302 + 2 test backend, 33 yêu cầu, build/lint và đối soát dữ liệu đều đạt. Push fast-forward befa759 đến b7cf18e; đọc lại remote main khớp SHA | Chưa kiểm trạng thái triển khai tự động trên hosting.
+
+- 2026-12-13 | DATA-12-13 | Codex | chưa commit | Bỏ lựa chọn kho demo trên sidebar/Quản gia/khởi đầu, backend chỉ mở kho thật, chặn ghi qua khóa demo cũ và seed kho chung. Gemini/Groq rà soát 5.668 bản ghi; áp dụng 4.307 nhãn đủ điều kiện, có 374 bản ghi đổi cảm xúc/nhóm/L2/L3, giữ nguồn LLM thực và 667 nhãn người. L3 tăng 204 lên 254; 935 bản ghi vẫn cần duyệt (241 đã có nhãn người). Đổi ảnh và bình luận mô phỏng của landing thành dữ liệu thật, thêm lý do rà soát vào hàng duyệt | 302 + 2 test backend đạt; 33 yêu cầu đạt; build và lint đạt. Đối soát toàn bộ: không đổi nội dung gốc, không mất/phát sinh phản hồi, audit_labels nguyên vẹn, không xung đột ghi. Local hàng Cần duyệt hiện 690 ở kho thật chung, 390px không tràn ngang | Báo cáo ở ../model-review/real-only-2026-12-12/BAO-CAO.md; dữ liệu đã ghi, mã chưa push/deploy. ViSoBERT chưa đổi trọng số.
+
+- 2026-12-12 | UI-12-12c | Codex | chưa commit | Tối ưu Sidebar ở cả hai chế độ, mỗi lần mở một nhóm; nhóm đóng vẫn hiện trang đang xem. Đầy đủ gom Vận hành/Phân tích/Dữ liệu; Cài đặt và mô hình chuyển vào tài khoản. Chế độ/độ tin gộp một hàng, bỏ nhãn kho lặp. Sửa đo vị trí dấu trang khi liên kết nằm trong nhóm và ẩn bản sao không hiển thị | Build/lint/diff-check đạt, 43 cảnh báo cũ. Playwright với API thật: 1280×720 mở Phân tích và giữ trang Tin cậy dữ liệu không phải cuộn sidebar; active mark khớp vị trí, đổi chế độ/tải lại, menu tài khoản, Escape trả focus, rail mở đúng nhóm. Mobile 390×844: chọn trang đóng menu, thu nhóm vẫn giữ active, hướng dẫn kho còn đúng điểm neo, không lỗi JavaScript. Ảnh `.hallmark/sidebar-*-compact.png`, `sidebar-full-dark.png` | Chưa push, dịch vụ local 5199/5000 đã khởi động lại, tác vụ tự động backend tắt.
 
 - 2026-12-12 | Push UI-12-11g/h, UI-12-12a/b | Codex | befa759 | Người dùng đã duyệt push. Đưa 18 file mã giao diện lên origin/main: palette và chuyển động, chế độ Chủ shop/Đầy đủ, thanh lọc ghim, quét đổi theme và tóm tắt light mode | Build/lint/diff-check và quét bí mật đạt; cây mã cherry-pick khớp bản đã kiểm; ls-remote xác nhận main ở befa759205a4e211ac449e93b12b94ff0bb225cc | Ghi chú thiết kế/kế hoạch giữ local theo quy tắc repo. Chưa xác minh trạng thái triển khai tự động.
 

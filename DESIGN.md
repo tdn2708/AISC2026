@@ -1,5 +1,7 @@
 # Hệ thiết kế Customer Radar ("Sổ kiểm chứng", bảng màu B)
 
+Cập nhật UI-12-12c: tối ưu thanh bên theo yêu cầu mới, thay cách trải phẳng các trang ở UI-12-11h. Chủ shop có 6 liên kết hằng ngày và nhóm Nâng cao; Đầy đủ có 4 liên kết thường dùng cùng 3 nhóm Vận hành/Phân tích/Dữ liệu. Chỉ mở một nhóm tại một thời điểm. Nhóm đóng vẫn giữ riêng trang đang xem; tên Nguyên nhân rút gọn trong thanh bên, title giữ tên đầy đủ. Cài đặt và Mô hình AI nằm trong menu tài khoản. Chế độ và điểm tin cậy gộp một hàng, ô kho dữ liệu một dòng; giữ cỡ chữ và chiều cao vùng bấm 40px. Thanh biểu tượng cho mở rộng tới đúng nhóm; menu điện thoại tự đóng sau điều hướng. Bản local chưa push.
+
 Cập nhật UI-12-12b: theo duyệt của người dùng, khối tóm tắt Tổng quan ở light mode đổi sang xanh lam nhạt (accent pha 12% trên nền giấy), chữ navy, nút chính xanh đậm chữ trắng, nút phụ nền trắng. Dark mode giữ nền navy/chữ trắng/nút sáng. Dấu thương hiệu dùng màu chữ của theme. Không đổi kích thước hay khoảng đệm; hiệu ứng quét theme vẫn hoạt động. Ghi chú này thay thế lựa chọn nền navy chung ở UI-12-11g.
 
 Cập nhật UI-12-12a: đổi sáng/tối bằng vệt quét ngang toàn màn hình, cạnh hơi chéo, 680ms. Sang tối quét từ phải sang trái, sang sáng theo chiều ngược lại; dùng View Transitions với clip-path trên ảnh giao diện, không dịch chuyển nội dung. Logic chung trong `useTheme`, dùng cả Topbar và Cài đặt. Bấm tiếp hoặc điều hướng thì kết thúc lượt cũ; giảm chuyển động, tab ẩn hoặc trình duyệt thiếu API thì đổi ngay. Khởi động/tải lại không phát hiệu ứng. Bản local chờ duyệt, chưa push.

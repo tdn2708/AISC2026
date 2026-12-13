@@ -31,7 +31,7 @@ npm test                   # test/run_tests.js: no MongoDB, no LLM calls, ~220 t
 npm run verify             # data/verify_detection.js: generate synthetic data, check that injected incidents are detected and false positives stay at 0%
 npm run eval               # evaluation/run_evaluation.js: rules vs ViSoBERT F1 on the gold sets
 npm run check              # test/requirements_check.js
-npm run seed               # seed_realistic_data.js: OVERWRITES the demo DB (supports --anchor)
+npm run seed               # chỉ cho database _test; --dry chỉ sinh thống kê, không ghi
 node scripts/collect_real.js --products=6 --pages=2 [--dry]   # bulk Tiki collector into the real DB
 ```
 
@@ -45,18 +45,22 @@ Python NLP service (`nlp_service/`): `python service.py` serves on :8001; `train
 
 ## Architecture
 
-### Two databases on one Atlas cluster
+### Chỉ sử dụng dữ liệu thật (từ 13/12/2026)
 
-`server.js` maps the `X-Workspace` header (or `?workspace=`) to a database and attaches it as `req.db`:
-- `demo` → `MONGODB_DB`, default `customer_radar` (synthetic data);
-- `real` → `MONGODB_REAL_DB`, default `customer_radar_real` (real reviews collected from Tiki).
+`server.js` gắn database vào `req.db` sau khi xác thực:
+- Tài khoản trải nghiệm và tài khoản có quyền dùng chung: `MONGODB_REAL_DB`, mặc định `customer_radar_real`.
+- Tài khoản shop: kho riêng `cr_t_<id>`, không đọc chéo shop.
+- Kho demo `customer_radar` đã được sao lưu và xóa theo yêu cầu người dùng. Không tạo lại khi khởi động. Yêu cầu ghi với `X-Workspace: demo` cũ trả 410; yêu cầu đọc cũ chuyển về kho thật của đúng tài khoản.
+- `MONGODB_DB` còn được giữ để xác định tên auth DB mặc định `${MONGODB_DB}_auth`; không đổi mặc định này làm mất đường tới tài khoản hiện có.
 
-Every route must use `req.db`, never a global DB handle. The frontend sets the header globally in `src/lib/workspace.js` (an axios default, applied in `App.jsx`). The workspace picker sits under the logo in the sidebar.
+Every route must use `req.db`, never a global DB handle. The frontend sets `X-Workspace: real` in `src/lib/workspace.js`; sidebar hiển thị “Dữ liệu thật”, không còn bộ chọn kho.
 
-`backend/.env` points at the **production** Atlas cluster, so a local backend reads and writes the live demo data. To try anything that writes (audit labels, decisions, scraping), use a throwaway database:
+`backend/.env` points at the **production** Atlas cluster, so a local backend reads and writes live real data. To try anything that writes (audit labels, decisions, scraping), use a throwaway database:
 1. Seed it: `MONGODB_DB=customer_radar_ui_test MONGODB_REAL_DB=customer_radar_ui_test_real node seed_realistic_data.js --reviews=3000 --days=60 --future=0`.
 2. Start `server.js` with the same two env vars.
 3. Afterwards, drop both databases with a script that first checks `db.databaseName` contains `_test`.
+
+Ngoại lệ bảo trì được người dùng cho phép ngày 13/12/2026: sao lưu/xóa kho demo và rà soát toàn bộ nhãn thật bằng Google Gemini + Groq, với số điện thoại/email đã che, số sao và loại sản phẩm. Công cụ `scripts/review_real_labels.js` tách snapshot/review/finalize/apply; lưu lịch sử, nguồn provider/model thực, kiểm bằng chứng trích nguyên văn và bảo vệ `audit_labels`. Nhãn LLM không được ghi thành ViSoBERT hay người duyệt. Bất đồng mở hàng cần duyệt, không tự đổi nhãn người. Không dùng đợt rà soát này làm bằng chứng độ chính xác độc lập hoặc tự huấn luyện trên tập blind test. Bản sao lưu và báo cáo ở thư mục ngoài repo `../model-review/real-only-2026-12-12/`.
 
 ### Analysis context, the read path
 
