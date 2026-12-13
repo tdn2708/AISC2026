@@ -3,21 +3,14 @@ import { readStorage, writeStorage } from './storage';
 
 /**
  * KHO DỮ LIỆU ĐANG XEM
- *  - demo: dữ liệu mô phỏng có cài sẵn sự cố, để chứng minh hệ thống bắt được
- *  - real: chỉ dữ liệu thật thu thập từ sàn, không trộn bản ghi mô phỏng nào
- * Máy chủ chọn database theo header X-Workspace, nên chỉ cần gắn header vào
- * mọi request của axios. Đổi kho thì tải lại trang: mọi trang và mọi bộ lọc
- * đều đọc lại từ đầu, không còn số liệu của kho cũ sót trong bộ nhớ.
+ * Chỉ dùng real. Tự chuyển lựa chọn demo cũ về real và xóa bộ lọc cũ.
+ * Máy chủ tách kho của từng cửa hàng theo phiên đăng nhập.
  */
 export const WORKSPACES = {
-  demo: { label: 'Mô phỏng', hint: 'Dữ liệu mô phỏng có cài sẵn sự cố để kiểm chứng hệ thống' },
   real: { label: 'Dữ liệu thật', hint: 'Chỉ đánh giá thật thu thập từ sàn, tên người mua đã được che' }
 };
 
-export const getWorkspace = () => {
-  const ws = readStorage('workspace', 'real');
-  return WORKSPACES[ws] ? ws : 'real';
-};
+export const getWorkspace = () => 'real';
 
 /**
  * Mã ghi (VITE_WRITE_KEY, đặt trên Vercel, khớp WRITE_KEY trên Render): chỉ gắn
@@ -29,11 +22,12 @@ const WRITE_KEY = import.meta.env.VITE_WRITE_KEY;
 export const applyWorkspaceHeader = () => {
   const url = new URL(window.location.href);
   const linked = url.searchParams.get('workspace');
-  if (linked === 'real' || linked === 'demo') {
-    if (getWorkspace() !== linked) {
-      writeStorage('workspace', linked);
-      writeStorage('sourceFilter', 'All');
-    }
+  if (readStorage('workspace', 'real') !== 'real' || linked === 'demo') {
+    writeStorage('sourceFilter', 'All');
+    writeStorage('productFilter', 'All');
+  }
+  writeStorage('workspace', 'real');
+  if (linked) {
     url.searchParams.delete('workspace');
     window.history.replaceState(window.history.state, '', url);
   }

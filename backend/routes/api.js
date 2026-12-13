@@ -89,6 +89,14 @@ function publicItem(f) {
     verifiedPurchase: f.verifiedPurchase === true,
     hasOrder: Boolean(f.orderId),
     labelledBy: f.labelledBy || 'synthetic',
+    labelProvenance: f.labelProvenance ? {
+      provider: f.labelProvenance.provider, model: f.labelProvenance.model,
+      labelledAt: f.labelProvenance.labelledAt
+    } : null,
+    analysisReview: f.analysisReview ? {
+      status: f.analysisReview.status, checkedAt: f.analysisReview.checkedAt,
+      issues: f.analysisReview.issues || []
+    } : null,
     // Mỉa mai và hàng chờ người duyệt (label_cascade.js); nhãn máy trước khi người sửa
     sarcasm: f.sarcasm || null,
     needsReview: Boolean(f.needsReview),
@@ -1281,13 +1289,13 @@ router.get('/audit/sample', wrap(async (req, res) => {
   const done = await req.db.collection('audit_labels').find({}, { projection: { feedbackId: 1 } }).toArray();
   const n = Math.min(20, Math.max(1, Number(req.query.n) || 10));
   const mode = insights.AUDIT_MODES.includes(req.query.mode) ? req.query.mode : 'random';
-  const doneIds = new Set(done.map((d) => d.feedbackId));
+  const doneIds = new Set(done.map((d) => String(d.feedbackId)));
   const { items, remaining } = insights.auditSample(ctx.items, doneIds, n, Math.random, mode);
   // Số câu còn chờ ở từng hàng, để người duyệt biết nên làm hàng nào trước
   const goldRemaining = insights.auditSample(ctx.items, doneIds, 1, Math.random, 'gold').remaining;
   const queues = {
     sarcasm: ctx.items.filter((f) => insights.inQueue(f, 'sarcasm') && !doneIds.has(String(f._id))).length,
-    review: ctx.items.filter((f) => insights.inQueue(f, 'review') && !doneIds.has(String(f._id))).length,
+    review: insights.auditSample(ctx.items, doneIds, 1, Math.random, 'review').remaining,
     gold: goldRemaining
   };
   res.json({
@@ -1329,8 +1337,8 @@ router.post('/audit/label', wrap(async (req, res) => {
   }
   // Nhãn MÁY lúc chấm (trước khi bị nhãn người ghi đè) — để đo AI đúng hay sai
   const machine = item.machineLabel || item;
-  const cat = categoryCorrect ? machine.category || 'Other' : correctCategory;
-  const causeOk = correctCause && cat !== 'Other' && taxonomy.normalizeCause(cat, correctCause) === correctCause;
+  const selected = insights.auditSelection(item, { sentimentCorrect, categoryCorrect, correctSentiment, correctCategory, correctCause });
+  const cat = selected.category;
   const hasRootInput = Array.isArray(correctRootCauses);
   const normalizedRoots = hasRootInput
     ? taxonomy.normalizeRootCauses(correctRootCauses, { nonComplaint: cat === 'Other' })
@@ -1338,17 +1346,16 @@ router.post('/audit/label', wrap(async (req, res) => {
   // Lúc phát hiện lỗi: chỉ có nghĩa khi có L3; không gửi thì giữ nguyên nhãn cũ
   const timingInput = correctTiming === undefined ? undefined
     : (normalizedRoots && normalizedRoots.length ? taxonomy.normalizeTiming(correctTiming) : null);
-  let finalCause = categoryCorrect
-    ? (causeOk ? correctCause : machine.subCategory || null)
-    : (causeOk ? correctCause : null);
+  let finalCause = selected.cause;
   // Nếu L2 đang trống nhưng người duyệt chọn L3 thuộc đúng nhóm L1 hiện tại thì suy ra L2 cha
   if (!finalCause && normalizedRoots && normalizedRoots.length > 0 && cat !== 'Other') {
     const firstInfo = taxonomy.rootCauseInfo(normalizedRoots[0]);
     if (firstInfo && firstInfo.parentCategory === cat) finalCause = firstInfo.parentCause;
   }
   const humanLabel = {
+    at: new Date(),
     feedbackId: String(feedbackId),
-    correctSentiment: sentimentCorrect ? machine.sentiment : correctSentiment,
+    correctSentiment: selected.sentiment,
     correctCategory: cat,
     correctCause: finalCause,
     ...(normalizedRoots !== undefined ? { correctRootCauses: normalizedRoots } : {}),
@@ -1361,8 +1368,8 @@ router.post('/audit/label', wrap(async (req, res) => {
     {
       $set: {
         feedbackId: String(feedbackId),
-        sentimentCorrect,
-        categoryCorrect,
+        sentimentCorrect: selected.sentiment === machine.sentiment,
+        categoryCorrect: cat === (machine.category || 'Other'),
         correctSentiment: humanLabel.correctSentiment,
         correctCategory: cat,
         correctCause: finalCause,
@@ -1383,7 +1390,7 @@ router.post('/audit/label', wrap(async (req, res) => {
         aiSarcasm: item.sarcasm?.verdict ?? null,
         labelledBy: machine.labelledBy || 'synthetic',
         by: typeof by === 'string' ? by.slice(0, 80) : 'admin',
-        at: new Date()
+        at: humanLabel.at
       }
     },
     { upsert: true }

@@ -43,8 +43,7 @@ const NOTIFY_OPTIONS = [
 ];
 
 const WORKSPACE_OPTIONS = [
-  { value: 'real', label: 'Dữ liệu thật' },
-  { value: 'demo', label: 'Mô phỏng' }
+  { value: 'real', label: 'Dữ liệu thật' }
 ];
 
 function formatShortDate(ts) {

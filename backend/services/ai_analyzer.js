@@ -295,7 +295,12 @@ const analyzeFeedbackBatch = async (reviewsInput, deps = {}) => {
     reviewsArray.map((r) => r.productType)
   );
   if (viaModel && viaModel.length === reviewsArray.length) {
-    if (!hasLlm) return viaModel;
+    if (!hasLlm) return viaModel.map((label, i) => ({
+      ...label,
+      needsReview: Boolean(label?.needsReview) || !visobert.isConfidentPrediction(label, {
+        isAppliance: taxonomy.isApplianceProduct(reviewsArray[i].productName, reviewsArray[i].productType)
+      })
+    }));
     const out = viaModel.slice();
     const uncertainIdx = [];
     for (let i = 0; i < reviewsArray.length; i += 1) {
@@ -315,6 +320,8 @@ const analyzeFeedbackBatch = async (reviewsInput, deps = {}) => {
         const agreement = res.category === first?.category && res.subCategory === first?.subCategory
           ? (res.rootCauses || []).filter((key) => first.rootCauses?.includes(key)) : [];
         out[origIdx] = { ...res, corroboratedRoots: agreement };
+      } else {
+        out[origIdx] = { ...viaModel[origIdx], needsReview: true };
       }
     });
     return out;
@@ -343,6 +350,7 @@ const LLM_MIN_INTERVAL_MS = Number(process.env.LLM_MIN_INTERVAL_MS) || 0;
 const LLM_RETRY_429 = Number(process.env.LLM_RETRY_429) || 0;
 
 let nextLlmSlotAt = 0;
+const providerBlockedUntil = new Map();
 /** Giãn cách tối thiểu giữa hai lượt gọi mô hình (dùng chung cho mọi lô) */
 async function waitForLlmSlot() {
   if (!LLM_MIN_INTERVAL_MS) return;
@@ -360,8 +368,9 @@ function rateLimitDelayMs(error) {
   return Math.min(90000, Math.ceil((m ? Number(m[1]) : 20) * 1000) + 1000);
 }
 
-async function analyzeChunkWithLLM(items) {
+async function analyzeChunkWithLLM(items, options = {}) {
   const reviewsArray = items.map((r) => r.text);
+  const geminiModel = options.geminiModel || GEMINI_LABEL_MODEL;
   if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
     return items.map((r) => classifyByRulesFallback(r.text, r.rating));
   }
@@ -380,7 +389,7 @@ async function analyzeChunkWithLLM(items) {
     ? `\nNGUYÊN NHÂN GỐC RỄ CẤP 3 CHO ĐỒ GIA DỤNG (mảng "rootCauses", chỉ dùng đúng mã sau; câu khen hoặc L2 không có L3 thì trả []; khách chê lỗi máy mà không nói lỗi gì thì OTHER_DEFECT):\n${rootCausesPrompt()}\nKhi có rootCauses, thêm "failureTiming": ON_ARRIVAL (ngay khi nhận hoặc lần dùng đầu), EARLY (sau vài lần dùng, dưới khoảng 1 tháng), LATER (từ khoảng 1 tháng trở lên), UNKNOWN (câu không nói).\n`
     : '';
 
-  const prompt = `Bạn là hệ thống gán nhãn phản hồi khách hàng tiếng Việt cho sàn thương mại điện tử.
+  let prompt = `Bạn là hệ thống gán nhãn phản hồi khách hàng tiếng Việt cho sàn thương mại điện tử.
 
 TAXONOMY BẮT BUỘC (chỉ được dùng đúng các mã dưới đây, không tự tạo mã mới):
 ${taxonomyPrompt()}
@@ -430,25 +439,46 @@ Trả về DUY NHẤT một đối tượng JSON dạng {"results": [ ... ]}, m�
 Dữ liệu:
 ${JSON.stringify(maskedReviews)}`;
 
+  if (options.compactReview) {
+    // Lượt đối chiếu chỉ cần nhãn và bằng chứng, không tốn token cho ABSA/NER/tóm tắt.
+    prompt = `Đọc độc lập từng phản hồi tiếng Việt, phân loại khiếu nại theo taxonomy. Không được suy diễn bộ phận máy hỏng khi khách chỉ nêu triệu chứng. Không xem lời khen, phủ định hoặc giả thiết là lỗi. Câu chỉ khen/hỏi thông tin: Other, subCategory=null, rootCauses=[]. Câu vừa khen vừa chê: chọn vấn đề bị chê; sentiment phản ánh ý toàn câu, không suy từ số sao. Hỏng trong vận chuyển thuộc Delivery.DamagedInTransit.
+${taxonomyPrompt()}
+${l3Block}
+Chỉ trả JSON {"results":[...]}, đủ ${maskedReviews.length} mục. Mỗi mục có reviewId (chép đúng mã), sentiment (Positive/Neutral/Negative), category, subCategory, rootCauses (chỉ mã thuộc đúng category/subCategory đã chọn), rootEvidence:[{key,quote}] (trích nguyên văn câu chứng minh từng mã, không sửa chữ), failureTiming và sarcasm (boolean). Mỗi mục tối đa một nhóm L1/L2; không gộp mã L3 của nhóm khác. Nếu không đủ bằng chứng thì để rootCauses=[]. ${SARCASM_NOT}
+Dữ liệu:
+${JSON.stringify(maskedReviews)}`;
+  }
+
   // Thử lần lượt từng nhà cung cấp có khóa; cả hai lỗi mới lùi về lớp luật.
   // Gemini đứng trước: Groq gói miễn phí giới hạn 8.000 token/phút, các lô
   // chạy song song bị chặn (429) và phải chờ — một lần đồng bộ mất gần 1 phút
   const attempts = [];
-  if (process.env.GEMINI_API_KEY) {
+  if (process.env.GEMINI_API_KEY && (!options.onlyProvider || options.onlyProvider === 'GEMINI')) {
     attempts.push(['GEMINI', async () => (await getGenAI()
-      .getGenerativeModel({ model: GEMINI_LABEL_MODEL, generationConfig: { responseMimeType: 'application/json' } }, { timeout: LABEL_TIMEOUT_MS })
+      .getGenerativeModel({ model: geminiModel, generationConfig: {
+        responseMimeType: 'application/json',
+        ...(options.maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens } : {}),
+        ...(options.thinkingBudget !== undefined ? { thinkingConfig: { thinkingBudget: options.thinkingBudget } } : {})
+      } }, { timeout: LABEL_TIMEOUT_MS })
       .generateContent(prompt)).response.text()]);
   }
 
-  if (process.env.GROQ_API_KEY) {
+  if (process.env.GROQ_API_KEY && (!options.onlyProvider || options.onlyProvider === 'GROQ')) {
     attempts.push(['GROQ', async () => (await getGroq().chat.completions.create({
       messages: [{ role: 'user', content: prompt }],
       model: GROQ_MODEL,
       response_format: { type: 'json_object' },
-      max_tokens: 8192
+      max_tokens: options.maxOutputTokens || 8192,
+      ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {})
     })).choices[0].message.content]);
   }
+  if (options.preferredProvider) attempts.sort((a, b) => Number(b[0] === options.preferredProvider) - Number(a[0] === options.preferredProvider));
+  if (options.respectProviderCooldown && attempts.length && attempts.every(([name]) => (providerBlockedUntil.get(name) || 0) > Date.now())) {
+    const earliest = Math.min(...attempts.map(([name]) => providerBlockedUntil.get(name)));
+    await new Promise((r) => setTimeout(r, Math.max(0, earliest - Date.now()) + 500));
+  }
   for (const [name, call] of attempts) {
+    if (options.respectProviderCooldown && (providerBlockedUntil.get(name) || 0) > Date.now()) continue;
     for (let retry = 0; ; retry++) {
       try {
         await waitForLlmSlot();
@@ -461,13 +491,25 @@ ${JSON.stringify(maskedReviews)}`;
         return reviewsArray.map((text, i) => {
           const r = coerceResult(aligned[i], text);
           // Mô hình đã thấy số sao và tự kết luận có mỉa mai hay không
-          if (r.labelledBy === 'llm') r.sarcasm = aligned[i]?.sarcasm === true;
+          if (r.labelledBy === 'llm') {
+            r.sarcasm = aligned[i]?.sarcasm === true;
+            r.labelProvenance = {
+              provider: name.toLowerCase(),
+              model: name === 'GEMINI' ? geminiModel : GROQ_MODEL,
+              labelledAt: new Date().toISOString()
+            };
+          }
           return r;
         });
       } catch (error) {
         // Bị giới hạn tốc độ (429): khi thu thập hàng loạt thì chờ đúng thời gian
         // nhà cung cấp yêu cầu rồi thử lại, thay vì để cả lô rơi về lớp luật
         const wait = rateLimitDelayMs(error);
+        if (wait !== null && options.respectProviderCooldown) providerBlockedUntil.set(name, Date.now() + Math.max(60000, wait));
+        if (options.retryTransient && /\b(?:500|502|503|504)\b|fetch failed|timed?\s*out|timeout/i.test(String(error?.message)) && retry < 2) {
+          await new Promise((r) => setTimeout(r, 3000 * (retry + 1)));
+          continue;
+        }
         if (wait !== null && retry < LLM_RETRY_429) {
           await new Promise((r) => setTimeout(r, wait));
           continue;
@@ -724,6 +766,7 @@ const generateRiskAlertsBatch = async (alerts) => {
 module.exports = {
   llmAvailability,
   analyzeFeedbackBatch,
+  analyzeChunkWithLLM,
   judgeSarcasm,
   generatePrediction,
   chatWithData,

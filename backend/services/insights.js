@@ -174,10 +174,21 @@ function sampleGoldStratified(items, labelledIds, n = 10, rand = Math.random) {
  * hồi đã kiểm. Ngẫu nhiên đều (không chọn theo độ bất định như hàng đợi
  * kiểm duyệt) là điều kiện để tỉ lệ đúng đo được đại diện cho cả kho.
  */
+function auditSelection(item, answers) {
+  // Nút "đúng" xác nhận nhãn đang hiển thị, kể cả nhãn đã được người sửa trước đó.
+  const category = answers.categoryCorrect ? item.category || 'Other' : answers.correctCategory;
+  const explicitCause = answers.correctCause && category !== 'Other' && taxonomy.normalizeCause(category, answers.correctCause) === answers.correctCause;
+  return {
+    sentiment: answers.sentimentCorrect ? item.sentiment : answers.correctSentiment,
+    category,
+    cause: category === 'Other' ? null : explicitCause ? answers.correctCause : answers.categoryCorrect ? item.subCategory || null : null
+  };
+}
+
 function auditSample(items, labelledIds, n = 10, rand = Math.random, mode = 'random') {
   if (mode === 'gold') return sampleGoldStratified(items, labelledIds, n, rand);
   // Hàng nghi mỉa mai / cần duyệt lấy cả phản hồi trọng số 0 (vd. bị hạ trọng số oan vì lệch sao)
-  const pool = items.filter((f) => (mode === 'random' ? metrics.isCountable(f) : true) && inQueue(f, mode) && !labelledIds.has(String(f._id)));
+  const pool = items.filter((f) => (mode === 'random' ? metrics.isCountable(f) : true) && inQueue(f, mode) && (mode === 'review' || !labelledIds.has(String(f._id))));
   // Fisher–Yates một phần: chỉ xáo n phần tử đầu
   const arr = pool.slice();
   const k = Math.min(n, arr.length);
@@ -505,6 +516,7 @@ module.exports = {
   normalizeProductKey,
   goldSplit,
   inQueue,
+  auditSelection,
   auditSample,
   auditSummary,
   buildGoldExport,

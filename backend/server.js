@@ -96,18 +96,15 @@ async function ensureIndexes(db) {
 async function startServer() {
   try {
     await client.connect();
-    // Đặt MONGODB_DB khác để chạy thử trên một database riêng mà không đụng
-    // vào dữ liệu đang phục vụ web (cùng cụm Atlas)
-    const db = client.db(process.env.MONGODB_DB || 'customer_radar');
+    // Giữ nguyên tên kho tài khoản cũ; dữ liệu ứng dụng chỉ còn kho thật.
+    const legacyDemoName = process.env.MONGODB_DB || 'customer_radar';
+    const db = client.db(process.env.MONGODB_REAL_DB || 'customer_radar_real');
     /**
-     * Hai kho chạy song song trên cùng cụm Atlas:
-     *  - demo: dữ liệu mô phỏng có cài sẵn sự cố (để chứng minh hệ thống bắt được)
-     *  - real: chỉ dữ liệu thật thu thập từ sàn, không trộn một bản ghi mô phỏng nào
-     * Giao diện chọn kho bằng header X-Workspace; không gửi thì là kho demo như trước.
+     * Chỉ đăng ký kho thật dùng chung. Middleware tenants chọn kho thật riêng
+     * cho từng shop sau khi xác thực; không mở hoặc tạo lại kho demo.
      */
     const workspaces = {
-      demo: db,
-      real: client.db(process.env.MONGODB_REAL_DB || 'customer_radar_real')
+      real: db
     };
     console.log('Đã kết nối MongoDB.');
 
@@ -118,7 +115,7 @@ async function startServer() {
     // Mặc định theo tên kho demo, nên chạy thử với MONGODB_DB=..._test thì tài
     // khoản cũng nằm trong ..._test_auth, không lẫn vào bản đang phục vụ.
     const auth = require('./services/auth');
-    const authDb = client.db(process.env.MONGODB_AUTH_DB || `${db.databaseName}_auth`);
+    const authDb = client.db(process.env.MONGODB_AUTH_DB || `${legacyDemoName}_auth`);
     await auth.ensureAuthIndexes(authDb);
     if (await auth.ensureDemoAccount(authDb)) console.log('Đã tạo tài khoản mẫu cho người xem thử.');
     const adminInfo = await auth.ensureAdminAccount(authDb);
@@ -127,7 +124,7 @@ async function startServer() {
     else console.log('Tài khoản quản trị: chưa cấu hình ADMIN_EMAIL, ADMIN_PASSWORD.');
     console.log(`Tài khoản: database ${authDb.databaseName}.`);
 
-    // Kho riêng từng shop (services/tenants.js): tài khoản mẫu giữ hai kho chung, tài khoản khác có kho thật riêng
+    // Tài khoản trải nghiệm dùng kho thật chung, tài khoản khác có kho thật riêng.
     const tenants = require('./services/tenants');
     const demoUser = await authDb.collection('users').findOne({ email: auth.DEMO_ACCOUNT.email }, { projection: { _id: 1 } });
     tenants.init({ client, workspaces, authDb, ensureIndexes, demoUserId: demoUser?._id });
@@ -139,9 +136,12 @@ async function startServer() {
     console.log(saltSource ? `Muối băm mã khách: đã nạp (nguồn ${saltSource === 'env' ? 'biến môi trường' : 'database'}).` : 'Muối băm mã khách: CHƯA CÓ, các đường ghi dữ liệu thật sẽ từ chối.');
 
     app.use((req, res, next) => {
-      const ws = String(req.get('X-Workspace') || req.query.workspace || 'demo').toLowerCase();
-      // Chỉ 'demo' hoặc 'real': sổ kho còn chứa kho riêng của từng shop (khóa 't_...'), header không được chọn chúng
-      req.workspace = ws === 'real' ? 'real' : 'demo';
+      const ws = String(req.get('X-Workspace') || req.query.workspace || 'real').toLowerCase();
+      if (ws === 'demo' && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+        return res.status(410).json({ error: 'Kho mô phỏng đã ngừng sử dụng. Tải lại trang để dùng dữ liệu thật.', code: 'workspace_retired' });
+      }
+      // Header không được chọn khóa kho riêng t_...; xác thực quyết định kho của shop.
+      req.workspace = 'real';
       req.db = workspaces[req.workspace];
       next();
     });
@@ -254,9 +254,7 @@ async function startServer() {
 
       // Kho thật tự thu thập đánh giá mới mỗi 24 giờ, ngay trong máy chủ này.
       // Không cần workflow hay máy nào khác; Render ngủ thì thức dậy là bù.
-      if (workspaces.real.databaseName !== workspaces.demo.databaseName) {
-        require('./services/real_collector').startAutoCollect(workspaces);
-      }
+      require('./services/real_collector').startAutoCollect(workspaces);
       // Phiên live đang chạy dở trước lần khởi động này (Render triển khai, tự khởi
       // động lại): nối lại ngay để không đứt giữa giờ live
       require('./services/live/hub').autoResume(workspaces)

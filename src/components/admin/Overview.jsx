@@ -282,11 +282,7 @@ const Overview = () => {
         ) : (
           <div className="grid gap-6 sm:grid-cols-2">
             <MetricCell
-              label="Mô phỏng"
-              value={server?.workspaces?.demo != null ? `${fmtInt(server.workspaces.demo)} phản hồi` : 'Chưa đo được'}
-            />
-            <MetricCell
-              label="Thật"
+              label="Dữ liệu thật"
               value={server?.workspaces?.real != null ? `${fmtInt(server.workspaces.real)} phản hồi` : 'Chưa đo được'}
             />
           </div>

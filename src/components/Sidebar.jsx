@@ -1,13 +1,12 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
-import { PanelLeftClose, PanelLeftOpen, LogOut, Settings, ChevronsUpDown, Cpu, X, Database, Check, ShieldCheck, ChevronDown, LayoutList, Gem } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, LogOut, Settings, ChevronsUpDown, Cpu, X, Database, ShieldCheck, ChevronDown, LayoutList, Gem } from 'lucide-react';
 import { Popover, MenuItem } from './ui';
 import Logo, { LogoMark } from './Logo';
-import { NAV, ADMIN_PAGE, navFor } from '../lib/nav';
+import { ADMIN_PAGE, navFor } from '../lib/nav';
 import { useOwnerMode } from '../lib/ownerMode';
 import { useWorkspaceEmpty } from '../lib/workspaceEmpty';
-import { WORKSPACES, getWorkspace, switchWorkspace } from '../lib/workspace';
 import { DEFAULT_USER, currentUser } from '../hooks/useDecisions';
 import { currentAccount, isAdmin } from '../lib/auth';
 import { useBrowserModelStatus } from '../lib/analyze';
@@ -27,78 +26,20 @@ const STATUS_POLL_MS = 60000;
 const REFRESH_POLL_MS = 4000;
 
 /**
- * CHỌN KHO DỮ LIỆU — đặt ngay dưới logo như ô chọn tổ chức của phần mềm
- * doanh nghiệp: nó đổi nguồn số liệu của MỌI trang. Sau này mỗi doanh
- * nghiệp là một kho. Kho thật có chấm màu nhấn để không ai nhầm hai kho.
+ * KHO DỮ LIỆU — nhắc nguồn đang xem ngay dưới logo. Backend chọn kho thật
+ * của đúng tài khoản; không còn bộ chuyển sang dữ liệu mô phỏng.
  */
 const WorkspacePicker = ({ collapsed }) => {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  const current = getWorkspace();
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onDown = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
-    const onKey = (e) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-
   return (
-    <div ref={ref} data-tour="workspace" className={`relative shrink-0 ${collapsed ? 'px-3' : 'px-3'} pb-2`}>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        title={collapsed ? `Kho dữ liệu: ${WORKSPACES[current].label}` : undefined}
-        className={`flex w-full items-center rounded-ctrl border border-line bg-surface text-left transition-colors hover:border-ink-lo ${collapsed ? 'h-10 justify-center' : 'gap-2.5 px-3 py-1.5'}`}
+    <div data-tour="workspace" className="shrink-0 px-3 pb-2">
+      <div
+        aria-label="Kho dữ liệu thật"
+        title={collapsed ? 'Dữ liệu thật' : undefined}
+        className={`flex h-10 w-full items-center rounded-ctrl border border-line bg-surface ${collapsed ? 'justify-center' : 'gap-2.5 px-3'}`}
       >
         <Database size={15} className="shrink-0 text-ink-lo" aria-hidden="true" />
-        {!collapsed && (
-          <>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs text-ink-lo">Kho dữ liệu</span>
-              <span className="flex items-center gap-1.5 truncate text-sm font-semibold text-ink-hi">
-                {WORKSPACES[current].label}
-              </span>
-            </span>
-            <ChevronsUpDown size={14} className="shrink-0 text-ink-lo" aria-hidden="true" />
-          </>
-        )}
-      </button>
-      {open && (
-        <Popover
-          as="ul"
-          role="listbox"
-          aria-label="Kho dữ liệu"
-          className="absolute top-[calc(100%-2px)] left-3 w-[248px] list-none"
-        >
-          {Object.entries(WORKSPACES).map(([key, ws]) => (
-            <li key={key} role="option" aria-selected={key === current}>
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  switchWorkspace(key);
-                }}
-                className={`flex w-full items-start gap-2.5 rounded-ctrl px-2.5 py-2 text-left transition-colors duration-micro ease-out ${key === current ? 'bg-accent-dim' : 'hover:bg-raised'}`}
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-ink-hi">{ws.label}</span>
-                  <span className="mt-0.5 block text-xs leading-snug text-ink-lo">{ws.hint}</span>
-                </span>
-                {key === current && <Check size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />}
-              </button>
-            </li>
-          ))}
-        </Popover>
-      )}
+        {!collapsed && <span className="truncate text-sm font-semibold text-ink-hi">Dữ liệu thật</span>}
+      </div>
     </div>
   );
 };
@@ -110,7 +51,7 @@ const NavItem = ({ item, collapsed, count, critical, onNavigate }) => {
       to={item.to}
       data-tour-route={item.to}
       onClick={onNavigate}
-      title={collapsed ? `${item.label}${count ? ` (${count})` : ''}` : undefined}
+      title={`${item.label}${count ? ` (${count})` : ''}`}
       className={({ isActive }) =>
         // Nền "đang ở trang này" là dấu trượt chung của cả danh sách (NavList), không vẽ ở từng mục
         `group relative z-[1] flex h-10 items-center rounded-ctrl text-sm transition-colors duration-micro ease-out ${
@@ -165,7 +106,7 @@ const NavList = ({ items, children }) => {
     const list = listRef.current;
     const mark = markRef.current;
     if (!list || !mark) return;
-    const active = list.querySelector('a[aria-current="page"]');
+    const active = [...list.querySelectorAll('a[aria-current="page"]')].find((node) => node.getClientRects().length);
     // Thanh bên đang ẩn (điện thoại, menu đóng): chưa đo được, đợi nó hiện
     if (!list.offsetParent) return;
     if (!active) {
@@ -175,7 +116,7 @@ const NavList = ({ items, children }) => {
       lastMarkY = null;
       return;
     }
-    const y = active.offsetTop;
+    const y = active.getBoundingClientRect().top - list.getBoundingClientRect().top;
     const from = mark.dataset.y != null ? Number(mark.dataset.y) : lastMarkY;
     const wasHidden = mark.dataset.hidden === '1';
     // Đo lại mà dấu đã đúng chỗ (hoặc đang trượt tới đó): để yên
@@ -232,17 +173,22 @@ const Sidebar = ({ onLogout, isOpen, onClose, collapsed: collapsedPref = false, 
   // sẽ thấy menu điện thoại chỉ còn biểu tượng trong một khung rộng 248px.
   const collapsed = collapsedPref && !isOpen;
   const [showMenu, setShowMenu] = useState(false);
+  const [showModes, setShowModes] = useState(false);
   const [status, setStatus] = useState(null);
   // undefined = đang kiểm tra lần đầu; null = không lấy được trạng thái
   const [nlp, setNlp] = useState(undefined);
   const menuRef = useRef(null);
+  const modeRef = useRef(null);
   const navigate = useNavigate();
   const { pathname: currentPath } = useLocation();
   const [owner, setOwner] = useOwnerMode();
-  const onAdvancedPage = NAV.some((g) => g.items.some((i) => i.advanced && currentPath.startsWith(i.to)));
-  const [advancedOpen, setAdvancedOpen] = useState(onAdvancedPage);
-  useEffect(() => { if (onAdvancedPage) setAdvancedOpen(true); }, [onAdvancedPage]);
-  const nav = navFor(owner, advancedOpen || onAdvancedPage);
+  const nav = navFor(owner);
+  const activeGroup = nav.find((g) => !g.hideLabel && g.items.some((i) => currentPath.startsWith(i.to)))?.group;
+  // Chỉ mở một nhóm; nhóm đóng vẫn giữ liên kết của trang đang xem.
+  const [groupChoice, setGroupChoice] = useState(null);
+  const openGroup = groupChoice?.path === currentPath && groupChoice?.owner === owner
+    ? groupChoice.group : owner ? null : activeGroup;
+  const toggleGroup = (group) => setGroupChoice({ path: currentPath, owner, group: openGroup === group ? null : group });
 
   // Tên, email, cửa hàng của tài khoản đang đăng nhập (lib/auth.js); đổi tên ở Cài đặt thì cập nhật ngay
   const readProfile = () => {
@@ -268,9 +214,20 @@ const Sidebar = ({ onLogout, isOpen, onClose, collapsed: collapsedPref = false, 
   }, []);
 
   useEffect(() => {
-    const onDown = (e) => menuRef.current && !menuRef.current.contains(e.target) && setShowMenu(false);
+    const onDown = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setShowMenu(false);
+      if (modeRef.current && !modeRef.current.contains(e.target)) setShowModes(false);
+    };
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      if (modeRef.current?.contains(document.activeElement)) modeRef.current.querySelector('button')?.focus();
+      if (menuRef.current?.contains(document.activeElement)) menuRef.current.querySelector('button[aria-expanded]')?.focus();
+      setShowMenu(false);
+      setShowModes(false);
+    };
     document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, []);
 
   const refreshing = useRefreshing();
@@ -329,7 +286,7 @@ const Sidebar = ({ onLogout, isOpen, onClose, collapsed: collapsedPref = false, 
         aria-label="Điều hướng chính"
       >
         {/* Thương hiệu + thu gọn */}
-        <div className={`flex shrink-0 items-center pt-4 pb-3 ${collapsed ? 'flex-col gap-3 px-0' : 'justify-between pr-3 pl-4'}`}>
+        <div className={`flex shrink-0 items-center pt-3 pb-2 ${collapsed ? 'flex-col gap-3 px-0' : 'justify-between pr-3 pl-4'}`}>
           {collapsed ? <LogoMark size={28} /> : <Logo size="sm" showTagline={false} />}
           <button
             type="button"
@@ -346,28 +303,42 @@ const Sidebar = ({ onLogout, isOpen, onClose, collapsed: collapsedPref = false, 
 
         {/* Điều hướng: ba nhóm trong MỘT danh sách để dấu "đang ở trang này" trượt được qua nhóm */}
         <nav aria-label="Trang" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pb-3">
-          <div className="mt-2">
+          <div className="mt-1">
             <NavList items={nav}>
-              {nav.map((g) => (
-                <React.Fragment key={g.group}>
-                  {!g.hideLabel &&
-                    (collapsed ? (
-                      <hr aria-hidden="true" className="mx-2 my-2 border-line" />
-                    ) : (
-                      <p className="mt-3 mb-1 px-3 text-xs text-ink-lo">{g.group}</p>
-                    ))}
-                  {g.items.map((item) => (
-                    <NavItem
-                      key={item.to}
-                      item={item}
-                      collapsed={collapsed}
-                      count={item.badge ? counts[item.badge] : null}
-                      critical={item.badge === 'alerts' && status?.criticalAlerts > 0}
-                      onNavigate={onClose}
-                    />
-                  ))}
-                </React.Fragment>
-              ))}
+              {nav.map((g, index) => {
+                const open = openGroup === g.group && !collapsed;
+                const active = g.items.find((item) => currentPath.startsWith(item.to));
+                const GroupIcon = g.icon;
+                const renderItem = (item) => (
+                  <NavItem key={item.to} item={item} collapsed={collapsed}
+                    count={item.badge ? counts[item.badge] : null}
+                    critical={item.badge === 'alerts' && status?.criticalAlerts > 0}
+                    onNavigate={onClose} />
+                );
+                if (g.hideLabel) return <React.Fragment key={g.group}>{g.items.map(renderItem)}</React.Fragment>;
+                return (
+                  <React.Fragment key={g.group}>
+                    <button type="button"
+                      aria-label={g.group} aria-expanded={open} aria-controls={`sidebar-group-${index}`}
+                      title={collapsed ? g.group : undefined}
+                      onClick={() => {
+                        if (collapsed) {
+                          setGroupChoice({ path: currentPath, owner, group: g.group });
+                          onToggleCollapse?.();
+                        } else toggleGroup(g.group);
+                      }}
+                      className={`mt-1 flex h-10 shrink-0 items-center rounded-ctrl text-sm text-ink-mid hover:bg-raised hover:text-ink-hi ${collapsed ? 'justify-center' : 'gap-3 px-3'}`}
+                    >
+                      <GroupIcon size={18} className="shrink-0 text-ink-lo" aria-hidden="true" />
+                      {!collapsed && <><span className="flex-1 text-left">{g.group}</span><ChevronDown size={15} className={`transition-transform duration-short motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" /></>}
+                    </button>
+                    <div id={`sidebar-group-${index}`} hidden={!open} style={{ display: open ? 'flex' : 'none' }} className="flex-col gap-0.5">
+                      {g.items.map(renderItem)}
+                    </div>
+                    {!open && active && renderItem(active)}
+                  </React.Fragment>
+                );
+              })}
               {adminUser && (
                 <>
                   {collapsed ? (
@@ -379,91 +350,52 @@ const Sidebar = ({ onLogout, isOpen, onClose, collapsed: collapsedPref = false, 
                 </>
               )}
             </NavList>
-            {!collapsed && (
-              <div className="mt-3 flex flex-col gap-0.5">
-                {owner && (
-                  <button
-                    type="button"
-                    aria-expanded={advancedOpen || onAdvancedPage}
-                    onClick={() => setAdvancedOpen((o) => !o)}
-                    disabled={onAdvancedPage}
-                    className="flex min-h-9 w-full items-center gap-2 rounded-ctrl px-3 text-left text-sm text-ink-mid hover:bg-raised hover:text-ink-hi focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60 pointer-coarse:min-h-10"
-                  >
-                    <ChevronDown size={16} className={`transition-transform duration-short ${advancedOpen || onAdvancedPage ? 'rotate-180' : ''}`} aria-hidden="true" />
-                    {/* Mở ra thì nhóm đã có nhãn "Nâng cao" ở trên; nút ghi lại chữ đó thành hai dòng trùng nhau */}
-                    {advancedOpen || onAdvancedPage ? 'Thu gọn' : 'Nâng cao'}
-                  </button>
-                )}
-              </div>
-            )}
           </div>
         </nav>
 
-        {/* Lựa chọn chế độ luôn nhìn thấy, kể cả danh sách đầy đủ phải cuộn. */}
-        {!collapsed && (
-          <div className="shrink-0 px-3 pb-2">
-            <button
-              type="button"
-              onClick={() => { setAdvancedOpen(false); setOwner(!owner); }}
-              aria-label={owner ? 'Hiện đủ các trang' : 'Chế độ chủ shop'}
-              className="flex min-h-9 w-full items-center gap-2 rounded-ctrl px-3 text-left text-sm text-ink-lo hover:bg-raised hover:text-ink-hi focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-10"
-            >
+        {/* Chế độ và độ tin gói trong một hàng; trạng thái AI nằm trong menu tài khoản. */}
+        <div className={`shrink-0 px-3 pb-2 ${collapsed ? 'flex flex-col gap-1' : 'flex items-center gap-1'}`}>
+          <div ref={modeRef} className={`relative ${collapsed ? '' : 'min-w-0 flex-1'}`}>
+            <button type="button" onClick={() => setShowModes((v) => !v)} aria-expanded={showModes}
+              aria-label={`Chế độ hiển thị: ${owner ? 'Chủ shop' : 'Đầy đủ'}`}
+              title={collapsed ? `Chế độ: ${owner ? 'Chủ shop' : 'Đầy đủ'}` : undefined}
+              className={`flex h-10 w-full items-center rounded-ctrl text-sm text-ink-mid hover:bg-raised ${collapsed ? 'justify-center' : 'gap-2 px-2'}`}>
               <LayoutList size={16} aria-hidden="true" />
-              <span className="min-w-0 py-1">
-                <span className="block text-xs">Đang dùng: {owner ? 'Chủ shop' : 'Đầy đủ'}</span>
-                <span className="block text-sm text-accent-hi">{owner ? 'Hiện đủ các trang' : 'Chế độ chủ shop'}</span>
-              </span>
+              {!collapsed && <><span className="flex-1 text-left">{owner ? 'Chủ shop' : 'Đầy đủ'}</span><ChevronDown size={14} aria-hidden="true" /></>}
             </button>
+            {showModes && <Popover className="absolute bottom-[calc(100%+8px)] left-0 w-[212px]">
+              <p className="px-3 py-2 text-xs text-ink-lo">Chế độ hiển thị</p>
+              {[{ value: true, label: 'Chủ shop', hint: 'Ưu tiên việc hằng ngày' }, { value: false, label: 'Đầy đủ', hint: 'Thêm phân tích và báo cáo' }].map((mode) => (
+                <MenuItem key={mode.label} active={owner === mode.value} aria-pressed={owner === mode.value}
+                  onClick={() => { setOwner(mode.value); setGroupChoice(null); setShowModes(false); modeRef.current?.querySelector('button')?.focus(); }}>
+                  <span><span className="block font-medium">{mode.label}</span><span className="block text-xs text-ink-lo">{mode.hint}</span></span>
+                </MenuItem>
+              ))}
+            </Popover>}
           </div>
-        )}
-
-        {/* Dải trạng thái hệ thống */}
-        <div className="shrink-0 px-3 pb-2">
-          {collapsed ? (
-            <div className="flex flex-col items-center gap-2 py-2" title={`Sức khoẻ dữ liệu ${health ?? '—'}, ${nlpView.label}`}>
-              <ShieldCheck size={16} className={healthText} aria-hidden="true" />
-              <Cpu size={16} className={nlpView.dot.replace('bg-', 'text-')} aria-hidden="true" />
-            </div>
-          ) : (
-            <div className="flex flex-col gap-1">
-              <button
-                type="button"
-                onClick={() => navigate('/trust')}
-                title={updatedAt ? `Tính lúc ${updatedAt}` : undefined}
-                className="flex w-full items-center gap-2 rounded-ctrl px-3 py-1.5 text-left text-xs text-ink-mid hover:bg-raised hover:text-ink-hi"
-              >
-                <ShieldCheck size={13} className="shrink-0 text-ink-lo" aria-hidden="true" />
-                <span className="flex-1">Độ tin số liệu</span>
-                <span className={`font-semibold tabular-nums ${healthText}`}>{health ?? '—'}</span>
-              </button>
-              {/* Lối vào Phòng thí nghiệm: ai quan tâm mô hình đang chạy bằng gì thì bấm vào đây */}
-              <button
-                type="button"
-                onClick={() => navigate('/lab')}
-                title={nlpView.title}
-                className="flex w-full items-center gap-2 rounded-ctrl px-3 py-1.5 text-left text-xs text-ink-mid hover:bg-raised hover:text-ink-hi"
-              >
-                <Cpu size={13} className="shrink-0 text-ink-lo" aria-hidden="true" />
-                {nlpView.pending ? (
-                  <span className="flex-1"><span className="sr-only">{nlpView.label}</span><Skeleton className="h-3 w-28" /></span>
-                ) : (
-                  <span className="flex-1 truncate">{nlpView.label}</span>
-                )}
-              </button>
-            </div>
-          )}
+          <button type="button" onClick={() => { navigate('/trust'); onClose?.(); }}
+            aria-label={`Độ tin số liệu: ${health ?? 'chưa có dữ liệu'}. Xem chi tiết`}
+            title={`Độ tin số liệu: ${health ?? '—'}${updatedAt ? `, tính lúc ${updatedAt}` : ''}`}
+            className={`flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-ctrl px-2 text-sm hover:bg-raised ${healthText}`}>
+            <ShieldCheck size={15} aria-hidden="true" /><span className="font-semibold tabular-nums">{health ?? '—'}</span>
+          </button>
         </div>
 
         {/* Người dùng */}
         <div className="relative shrink-0 border-t border-line-soft p-3" ref={menuRef}>
           {showMenu && (
-            <Popover className="absolute right-3 bottom-[calc(100%+6px)] left-3 min-w-[200px]">
+            <Popover className="absolute bottom-[calc(100%+6px)] left-3 w-[212px] max-h-[calc(100dvh-100px)] overflow-y-auto">
               <div className="border-b border-line-soft px-3 py-2">
                 <p className="text-xs text-ink-lo">Đang đăng nhập</p>
                 <p className="truncate text-sm font-medium text-ink-hi">{profile.email}</p>
               </div>
-              <MenuItem icon={Settings} onClick={() => { navigate('/settings'); setShowMenu(false); }} className="mt-1">
+              <MenuItem icon={Settings} onClick={() => { navigate('/settings'); setShowMenu(false); onClose?.(); }} className="mt-1">
                 Cài đặt
+              </MenuItem>
+              <MenuItem icon={Cpu} onClick={() => { navigate('/lab'); setShowMenu(false); onClose?.(); }} title={nlpView.title}>
+                <span className="min-w-0"><span className="block">Mô hình AI</span>
+                  {nlpView.pending ? <Skeleton className="mt-1 h-3 w-28" /> : <span className="block text-xs text-ink-lo">{nlpView.label}</span>}
+                </span>
               </MenuItem>
               <MenuItem icon={Gem} onClick={() => { navigate('/bang-gia'); setShowMenu(false); }}>
                 Gói và nâng cấp
@@ -478,6 +410,7 @@ const Sidebar = ({ onLogout, isOpen, onClose, collapsed: collapsedPref = false, 
           <button
             type="button"
             onClick={() => setShowMenu((v) => !v)}
+            aria-label={`Menu tài khoản: ${profile.name}`}
             aria-expanded={showMenu}
             title={collapsed ? profile.name : undefined}
             className={`flex w-full items-center rounded-ctrl p-1.5 transition-colors hover:bg-raised ${collapsed ? 'justify-center' : 'gap-2.5'}`}

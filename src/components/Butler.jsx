@@ -231,7 +231,7 @@ const Butler = () => {
 
   const webWs = getWorkspace();
   const webWsName = workspaceLabel(webWs);
-  const zaloWs = (status?.settings?.workspace || 'real') === 'demo' ? 'demo' : 'real';
+  const zaloWs = 'real';
   const zaloWsName = workspaceLabel(zaloWs);
   const sameWs = webWs === zaloWs;
   const lastCheck = status?.watcher?.lastRunAt

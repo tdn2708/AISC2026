@@ -119,7 +119,7 @@ const Login = () => {
       <p className="mt-6 text-sm text-ink-mid">
         Chỉ xem thử?{' '}
         <Button variant="link" type="button" onClick={fillDemo} className="font-medium">
-          Điền tài khoản mẫu
+          Điền tài khoản trải nghiệm
         </Button>
       </p>
     </Pane>

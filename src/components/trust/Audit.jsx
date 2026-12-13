@@ -35,14 +35,28 @@ const YesNo = ({ value, onChange, label, yes = 'Đúng', no = 'Sai' }) => (
 );
 
 const sentLabel = (s) => (SENTIMENT_MAP[s] || SENTIMENT_MAP.Neutral).label;
+const REVIEW_REASON = {
+  llm_disagreement: 'Hai lượt phân tích chưa thống nhất về cảm xúc hoặc nguyên nhân.',
+  verification_failed: 'Lượt đối chiếu chưa cho kết quả hợp lệ.',
+  llm_unavailable: 'Chưa nhận được nhãn từ dịch vụ AI.',
+  insufficient_grounding: 'Chưa đủ bằng chứng trong câu để xác nhận nguyên nhân chi tiết.',
+  cause_not_specific: 'Có dấu hiệu khiếu nại nhưng chưa xác định được nguyên nhân cụ thể.',
+  positive_complaint_conflict: 'Nhãn cảm xúc và nhóm khiếu nại chưa nhất quán.',
+  root_parent_mismatch: 'Nguyên nhân chi tiết chưa khớp với nhóm vấn đề.',
+  missing_root_evidence: 'Nguyên nhân chi tiết chưa có trích dẫn hợp lệ từ phản hồi.',
+  human_label_disagreement: 'AI đưa ra kết quả khác người duyệt. Nhãn người vẫn được giữ.',
+  human_changed_during_run: 'Nhãn người đã thay đổi trong lúc AI rà soát, cần đối chiếu lại.'
+};
 
 /** Vì sao câu này vào hàng chờ: tín hiệu luật + phiếu của từng mô hình */
 const MachineVotes = ({ item, categories }) => {
   const catLabel = (k) => (k === 'Other' || !k ? 'không nêu vấn đề' : categories.find((c) => c.key === k)?.label || k);
   const v = item.labelVotes;
-  if (!item.sarcasm?.suspected && !v) return null;
+  const reviewReasons = item.needsReview ? [...new Set((item.analysisReview?.issues || []).map(issue => REVIEW_REASON[issue] || 'Kết quả rà soát cần người xác nhận lại.'))] : [];
+  if (!item.sarcasm?.suspected && !v && !reviewReasons.length) return null;
   return (
     <div className="mt-4 rounded-ctrl bg-raised px-4 py-3 text-xs leading-relaxed text-ink-mid">
+      {reviewReasons.length > 0 && <div className="mb-2"><p className="font-semibold text-ink-hi">Cần kiểm tra sau lượt rà soát AI</p>{reviewReasons.map(reason => <p key={reason}>{reason}</p>)}</div>}
       {item.sarcasm?.signals?.length > 0 && <p><b className="text-ink-hi">Vì sao bị đánh dấu:</b> {item.sarcasm.signals.join('; ')}.</p>}
       {v && (
         <ul className="mt-1.5 flex list-none flex-col gap-0.5">

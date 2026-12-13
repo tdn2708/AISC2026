@@ -100,7 +100,14 @@ function applyHumanLabels(feedbacks, labels) {
     f.secondaryRootEvidence = [];
     if (!f.rootCauses?.length) f.failureTiming = null;
     f.labelledBy = 'human';
-    f.needsReview = false;
+    // Một lượt AI rà soát sau lần duyệt có thể phát hiện bất đồng mới.
+    // Nhãn người vẫn thắng; chỉ mở lại hàng chờ, không tự ghi đè nhãn người.
+    const checkedAt = new Date(f.analysisReview?.checkedAt || 0).getTime();
+    const humanAt = new Date(l.at || l.updatedAt || 0).getTime();
+    f.needsReview = ['needs_review', 'failed'].includes(f.analysisReview?.status) && checkedAt > humanAt;
+    if (checkedAt && humanAt >= checkedAt && ['needs_review', 'failed'].includes(f.analysisReview?.status)) {
+      f.analysisReview = { ...f.analysisReview, status: 'human_confirmed', resolvedAt: l.at || l.updatedAt };
+    }
     applied += 1;
   }
   return applied;

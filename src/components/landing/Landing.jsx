@@ -20,37 +20,26 @@ import './landing.css';
  * Brief, ngữ pháp, đường cảm xúc, bảng điểm: scrollcraft/builds/gioi-thieu/BRIEF.md.
  * Quy trình sản phẩm được minh họa bằng SignalFlow, không dùng tổng số hoặc
  * tỷ lệ từ kho mô phỏng làm bằng chứng. Trang không gọi /trust/health.
- * Ảnh chụp giao diện và bình luận ví dụ luôn ghi rõ nguồn mô phỏng.
+ * Ảnh chụp giao diện và bình luận ví dụ lấy từ kho thật đã che thông tin.
  *
- * ẢNH CHỤP APP BẢN MỚI (sau F4 đến F7, chụp 13/11/2026 03:11, giảm chuyển động bật):
- *   public/landing/tong-quan-{light,dark}.webp       Tổng quan nguyên màn (hero, lớp giữa)
- *   public/landing/bang-so-lieu-{light,dark}.webp    Bảng số liệu, bỏ thanh bên (hero lớp sau, rãnh)
- *   public/landing/so-doi-chieu-{light,dark}.webp    tờ sổ đối chiếu cắt ra, góc bo trong suốt (hero lớp trước)
- *   public/landing/viec-hom-nay-{light,dark}.webp    khối Việc hôm nay (rãnh)
- *   public/landing/livestream-{light,dark}.webp      báo cáo sau live của phiên mô phỏng (rãnh)
- *   public/landing/nhom.webp                         ảnh nhóm, cắt bớt tường trống (không chụp lại)
- * Chụp lại (backend local chỉ đọc ở :5000, Vite ở :5199, puppeteer-core ở `npm root -g`;
- * script chặn mọi request không phải GET):
- *   node <scratchpad>/cap_app.mjs  http://localhost:5199 cap/light light   (rồi dark)
- *   node <scratchpad>/cap_live.mjs http://localhost:5199 cap/light light "Báo cáo sau live"   (rồi dark)
- *   python <scratchpad>/make_webp.py cap .hallmark/team/nhom-customer-radar.png public/landing
- * (Ba script đó chép lại trong .hallmark/shots/F3/scripts/.) Ảnh 1440x900 ở tỉ lệ 1,5,
- * localStorage workspace=demo, cr-theme=light|dark, cr-session (đăng nhập bằng tài khoản mẫu qua POST /api/auth/login). Đổi kích thước
- * ảnh thì sửa width/height ở SHOTS bên dưới. Ảnh chụp có số của ngày chụp: chụp lại
- * thì sửa luôn SNAPSHOT_DATE trong data.js cho cùng ngày.
+ * ẢNH CHỤP 13/12/2026: public/landing/*-real-{light,dark}.jpg (sổ dùng PNG).
+ * Chụp từ kho thật của tài khoản trải nghiệm, viewport 1600x1000, giảm chuyển động.
+ * Tổng quan, Bảng số liệu và Phản hồi chụp nguyên màn; sổ và Việc hôm nay chụp
+ * đúng phần tử giao diện. Không dựng số hoặc sửa nội dung ảnh. Khi chụp lại,
+ * cập nhật kích thước SHOTS và SNAPSHOT_DATE trong data.js. Ảnh nhóm nhom.webp giữ nguyên.
  */
 
 
 // Gói và giá dùng chung với trang /bang-gia (src/lib/plans.js); thu tiền qua routes/billing.js
 
 const SHOTS = {
-  overview: { base: 'tong-quan', w: 1600, h: 1000 },
-  insights: { base: 'bang-so-lieu', w: 1400, h: 972 },
-  sheet: { base: 'so-doi-chieu', w: 552, h: 666 },
-  today: { base: 'viec-hom-nay', w: 1400, h: 531 },
-  live: { base: 'livestream', w: 1400, h: 972 }
+  overview: { base: 'tong-quan-real', w: 1600, h: 1000 },
+  insights: { base: 'bang-so-lieu-real', w: 1600, h: 1000 },
+  sheet: { base: 'so-doi-chieu-real', w: 400, h: 483, ext: 'png' },
+  today: { base: 'viec-hom-nay-real', w: 1297, h: 431 },
+  feedback: { base: 'phan-hoi-real', w: 1600, h: 1000 }
 };
-const shot = (key, theme) => `/landing/${SHOTS[key].base}-${theme === 'dark' ? 'dark' : 'light'}.webp`;
+const shot = (key, theme) => `/landing/${SHOTS[key].base}-${theme === 'dark' ? 'dark' : 'light'}.${SHOTS[key].ext || 'jpg'}`;
 
 const TEAM_ALT =
   'Nhóm Customer Radar. Hàng trên, từ trái sang: Nguyễn Thành Dũng, Phạm Văn Minh Phúc. ' +
@@ -112,7 +101,7 @@ const Corner = ({ at }) => (
 
 /**
  * KHUNG NGẮM (K5-05): hai góc chữ L của logo trôi xuống danh sách bình luận mẫu theo --sc-p.
- * Bình luận lọt trong khung được gắn nhãn đúng theo Trust Layer, rác và ảo mờ đi;
+ * Bình luận lọt trong khung được gắn nhãn mô tả nội dung;
  * ngoài khung để nguyên. Chỉ transform (khung) và opacity (hàng, nhãn). Không JS hoặc giảm
  * chuyển động: không có khung, mọi hàng hiện nhãn đủ (bảng tĩnh có nhãn).
  */
@@ -179,7 +168,7 @@ function ScanList({ actRef, reduced }) {
         <Corner at="tr" />
         <Corner at="bl" />
       </div>
-      <p className="lp-scan__note">{SAMPLE_NOTE}. Nhãn là kết luận của Trust Layer.</p>
+      <p className="lp-scan__note">{SAMPLE_NOTE}.</p>
     </div>
   );
 }
@@ -264,18 +253,18 @@ const Landing = ({ isAuthenticated = false }) => {
                 onLoad={remeasure}
               />
             </div>
-            <figcaption className="lp-hero__cap">Ảnh chụp ứng dụng, kho mô phỏng, {SNAPSHOT_DATE}.</figcaption>
+            <figcaption className="lp-hero__cap">Ảnh chụp ứng dụng với dữ liệu thật, {SNAPSHOT_DATE}.</figcaption>
           </figure>
         </div>
       </section>
 
-      {/* Ví dụ từ kho mô phỏng có chú thích nguồn, không phải phản hồi khách hàng đang sử dụng sản phẩm. */}
+      {/* Ví dụ thật từ Tiki; không phải lời chứng thực của khách hàng Customer Radar. */}
       <section ref={costRef} className="lp-cost" data-sc-act="flow" aria-labelledby="lp-cost-h">
         <div className="lp-wrap lp-cost__inner">
           <div className="lp-cost__copy">
             <h2 id="lp-cost-h" className="lp-h2">Không phải phản hồi nào cũng có cùng giá trị.</h2>
             <p className="lp-cost__lede" data-sc-in="">
-              Từ quảng cáo đến trải nghiệm mua hàng, mỗi phản hồi cần được xem xét trong đúng ngữ cảnh.
+              Từ lời nhận xét ngắn đến mô tả sự cố, mỗi phản hồi cần được xem xét trong đúng ngữ cảnh.
             </p>
             <p className="lp-cost__turn" data-sc-in="">
               Phát hiện nội dung cần kiểm tra, giữ lại phản hồi gốc để người duyệt đối chiếu.
@@ -336,18 +325,18 @@ const Landing = ({ isAuthenticated = false }) => {
               <p>Cảnh báo, đơn chốt từ livestream, phản hồi chờ duyệt gom vào một danh sách, việc gấp ở trên.</p>
             </div>
             <figure className="lp-shot">
-              <img src={shot('today', theme)} width={SHOTS.today.w} height={SHOTS.today.h} loading="lazy" alt="Khối Việc hôm nay: năm việc xếp theo mức gấp, mỗi việc một nút xử lý." />
+              <img src={shot('today', theme)} width={SHOTS.today.w} height={SHOTS.today.h} loading="lazy" alt="Khối Việc hôm nay: các việc cần theo dõi từ phản hồi thật." />
               <figcaption>Việc hôm nay</figcaption>
             </figure>
             <figure className="lp-shot">
-              <img src={shot('live', theme)} width={SHOTS.live.w} height={SHOTS.live.h} loading="lazy" alt="Báo cáo sau livestream: doanh thu ước tính, doanh thu lỡ vì hết hàng, khiếu nại, việc cần làm cho phiên sau." />
-              <figcaption>Báo cáo sau livestream</figcaption>
+              <img src={shot('feedback', theme)} width={SHOTS.feedback.w} height={SHOTS.feedback.h} loading="lazy" alt="Phản hồi thật từ sàn, kèm số sao và nội dung gốc đã che thông tin." />
+              <figcaption>Đọc phản hồi gốc</figcaption>
             </figure>
             <figure className="lp-shot">
               <img src={shot('insights', theme)} width={SHOTS.insights.w} height={SHOTS.insights.h} loading="lazy" alt="Bảng số liệu: phản hồi được tính, tỉ lệ tiêu cực, diễn biến theo tuần và theo kênh." />
               <figcaption>Bảng số liệu</figcaption>
             </figure>
-            <p className="lp-rail__note">Ảnh chụp ứng dụng thật, kho mô phỏng, ngày {SNAPSHOT_DATE}.</p>
+            <p className="lp-rail__note">Ảnh chụp ứng dụng với dữ liệu thật, ngày {SNAPSHOT_DATE}.</p>
           </div>
         </div>
       </section>

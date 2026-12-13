@@ -4,8 +4,8 @@ import { readStorage, writeStorage } from './storage';
 
 export const TOUR_STEPS = [
   {
-    title: 'Chọn kho dữ liệu tại đây',
-    body: 'Bấm vào ô này để chọn Mô phỏng khi làm quen, hoặc Dữ liệu thật để xem phản hồi của cửa hàng.',
+    title: 'Dữ liệu của cửa hàng',
+    body: 'Các trang sử dụng phản hồi thật trong kho của bạn. Thêm nguồn hoặc nạp file tại trang Nguồn dữ liệu.',
     route: '/dashboard', page: 'Tổng quan', target: 'workspace', side: 'right',
   },
   {

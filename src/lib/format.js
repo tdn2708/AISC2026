@@ -162,7 +162,7 @@ export const evidenceOf = (f) => {
 
 /** Ai đã gán nhãn nội dung (nhóm vấn đề, cảm xúc) cho phản hồi */
 export const LABELLER_LABEL = {
-  llm: 'Mô hình ngôn ngữ lớn (Gemini, dự phòng Groq)',
+  llm: 'AI (mô hình ngôn ngữ lớn)',
   visobert: 'ViSoBERT tinh chỉnh cho tiếng Việt',
   rules: 'Bộ luật từ khoá',
   synthetic: 'Nhãn có sẵn của bộ dữ liệu mô phỏng',

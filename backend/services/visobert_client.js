@@ -418,7 +418,9 @@ function isConfidentPrediction(analysis, opts = {}) {
   if (!analysis.subCategory || mc.causeUncertain) return false;
   if ((mc.cause ?? 0) < l2Min) return false;
 
-  const needsL3 = mc.hasRootHead && taxonomy.rootCausesFor(analysis.subCategory).length > 0 && opts.isAppliance !== false;
+  // Yêu cầu L3 theo loại khiếu nại, không theo khả năng của checkpoint.
+  // Model cũ thiếu head root phải chuyển sang LLM/người duyệt, không được coi là đã xong.
+  const needsL3 = taxonomy.rootCausesFor(analysis.subCategory).length > 0 && opts.isAppliance !== false;
   if (needsL3) {
     return Array.isArray(analysis.rootCauses) && analysis.rootCauses.length > 0 && (mc.root ?? 0) >= l3Min;
   }

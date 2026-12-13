@@ -73,6 +73,9 @@ const FeedbackDetail = ({ item, onClose }) => {
               <dt className="text-xs text-ink-lo">Ai gán nhãn</dt>
               <dd className="mt-0.5 text-sm text-ink-mid">
                 {LABELLER_LABEL[item.labelledBy] || item.labelledBy}
+                {item.labelledBy === 'llm' && ['gemini', 'groq'].includes(item.labelProvenance?.provider) && (
+                  <span className="block text-xs text-ink-lo">Dịch vụ gán nhãn: {item.labelProvenance.provider === 'gemini' ? 'Google Gemini' : 'Groq'}</span>
+                )}
                 {item.machineLabel && (
                   <span className="block text-xs text-ink-lo">
                     Máy từng gán: {(SENTIMENT_MAP[item.machineLabel.sentiment] || SENTIMENT_MAP.Neutral).label.toLowerCase()}, {item.machineLabel.categoryLabel || 'không nêu vấn đề'}
@@ -81,6 +84,19 @@ const FeedbackDetail = ({ item, onClose }) => {
               </dd>
             </div>
           </dl>
+
+          {item.analysisReview && (
+            <div className="border-t border-line-soft pt-3 text-sm text-ink-mid">
+              {item.analysisReview.status === 'human_confirmed'
+                ? 'Người duyệt đã xác nhận lại nhãn sau lượt rà soát AI.'
+                : item.analysisReview.status === 'reviewed'
+                ? 'Nhãn đã được AI rà soát. Đây chưa phải xác nhận độc lập của người duyệt.'
+                : item.analysisReview.status === 'failed'
+                  ? 'Chưa có kết quả AI hợp lệ. Nhãn trước đó được giữ lại.'
+                  : 'Cần kiểm tra lại nguyên nhân: kết quả chưa thống nhất hoặc chưa đủ bằng chứng.'}
+              {item.needsReview && <Link to="/trust?tab=audit" className="mt-1 block font-semibold text-accent-hi hover:underline">Mở hàng cần duyệt</Link>}
+            </div>
+          )}
 
           {(item.sarcasm?.suspected || item.sarcasm?.verdict === 'sarcastic') && (
             <div className="rounded-ctrl bg-high/10 px-4 py-3 text-sm text-ink-mid">

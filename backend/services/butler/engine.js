@@ -499,15 +499,9 @@ async function handle({ authDb, workspaces, user, link: initialLink, text, chann
       }
 
       case 'workspace': {
-        if (channel === 'web') {
-          return {
-            text: 'Trên web, đổi kho ở ô Kho dữ liệu trên thanh bên.',
-            kind: 'info'
-          };
-        }
-        await store.updateSettings(authDb, user._id, { workspace: cmd.workspace });
+        await store.updateSettings(authDb, user._id, { workspace: 'real' });
         return {
-          text: `Từ giờ quản gia canh và trả lời theo kho ${workspaceLabel(cmd.workspace)}.`,
+          text: 'Ứng dụng chỉ sử dụng dữ liệu thật. Quản gia canh và trả lời theo dữ liệu của cửa hàng.',
           kind: 'settings'
         };
       }

@@ -25,6 +25,10 @@ if (anchor && Number.isNaN(new Date(anchor).getTime())) {
   process.exit(1);
 }
 const db = process.env.MONGODB_DB || 'customer_radar';
+if (!/_test(?:_|$)/.test(db) || /_auth$/.test(db)) {
+  console.log('Kho demo chung đã ngừng sử dụng. Chỉ chạy chuẩn bị dữ liệu trên database _test riêng.');
+  process.exit(1);
+}
 console.log(`Nạp lại kho ${db}${anchor ? `, mốc demo ${anchor}` : ''}...`);
 const seed = spawnSync(process.execPath, ['seed_realistic_data.js', ...(anchor ? [`--anchor=${anchor}`] : [])], { cwd: path.join(__dirname, '..'), stdio: 'inherit' });
 if (seed.status !== 0) process.exit(seed.status || 1);

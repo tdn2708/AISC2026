@@ -1,6 +1,7 @@
 /**
  * NẠP DỮ LIỆU THỬ NGHIỆM VÀO MONGODB
  * ==================================================================
+ * Chỉ ghi vào MONGODB_DB có hậu tố _test hoặc _test_...; kho demo chung đã bỏ.
  * Chạy: npm run seed              (mặc định 12.000 phản hồi, 120 ngày lịch sử,
  *                                  thêm 30 ngày phát lại theo thời gian thực)
  *       npm run seed -- --reviews=8000 --days=90 --future=0
@@ -51,6 +52,10 @@ const num = (n) => new Intl.NumberFormat('vi-VN').format(n);
 
 async function main() {
   const opts = parseArgs();
+  const targetDb = process.env.MONGODB_DB || 'customer_radar';
+  if (!opts.dryRun && (!/_test(?:_|$)/.test(targetDb) || targetDb === process.env.MONGODB_AUTH_DB || /_auth$/.test(targetDb))) {
+    throw new Error('Chỉ nạp dữ liệu mô phỏng vào database thử nghiệm có hậu tố _test. Kho demo chung đã ngừng sử dụng.');
+  }
 
   console.log('\nĐang sinh dữ liệu...');
   const t0 = Date.now();
@@ -90,7 +95,7 @@ async function main() {
   const client = new MongoClient(uri);
   try {
     await client.connect();
-    const db = client.db(process.env.MONGODB_DB || 'customer_radar');
+    const db = client.db(targetDb);
 
     // Phản hồi thu thập thật (từ /scrape) không do bộ sinh tạo ra: giữ lại
     const scraped = await db.collection('feedbacks').find({ dedupKey: { $exists: true } }).toArray();
@@ -130,7 +135,7 @@ async function main() {
   }
 }
 
-if (require.main === module) main();
+if (require.main === module) main().catch(e => { console.error(e.message); process.exitCode = 1; });
 
 /**
  * Giữ tên `buildDataset` để các tệp cũ (kiểm thử, kiểm toán) gọi tới

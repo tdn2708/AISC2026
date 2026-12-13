@@ -68,9 +68,9 @@ const AuthChoice = () => {
       </div>
 
       <div className="mt-8 border-t border-line-soft pt-6">
-        <p className="text-sm text-ink-mid">Chỉ muốn xem thử với dữ liệu mẫu?</p>
+        <p className="text-sm text-ink-mid">Khám phá ứng dụng với dữ liệu thật đã che thông tin cá nhân.</p>
         <Button variant="secondary" block loading={busy} onClick={tryDemo} className="mt-3">
-          Vào bằng tài khoản mẫu
+          Vào tài khoản trải nghiệm
         </Button>
         {error && (
           <p role="alert" className="mt-3 flex items-start gap-1.5 text-xs text-crit">

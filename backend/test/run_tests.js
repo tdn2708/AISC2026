@@ -4421,7 +4421,7 @@ test('Thanh toán: mã đơn, QR, đơn sai bị từ chối, gia hạn cộng d
   assert.deepStrictEqual(billing.parseBankWebhook({ data: [{ id: 2, amount: 1, description: 'cr-xyz 789' }] }).map((t) => t.code), ['CRXYZ789']);
 });
 
-test('Tách dữ liệu từng shop: khóa kho, header không chọn được kho người khác, kho mô phỏng chỉ đọc', () => {
+test('Chỉ dùng kho thật: giữ cách ly shop và từ chối lệnh ghi từ kho demo cũ', () => {
   const tenants = require('../services/tenants');
   const fakeDb = (name) => ({ databaseName: name, collection: () => ({ updateOne: () => Promise.resolve() }) });
   const workspaces = { demo: fakeDb('x_demo'), real: fakeDb('x_real') };
@@ -4436,7 +4436,8 @@ test('Tách dữ liệu từng shop: khóa kho, header không chọn được kh
   assert.notStrictEqual(tenants.keyFor(shopA, 'real'), tenants.keyFor(shopB, 'real'));
   assert.strictEqual(tenants.dbForKey('t_bbbbbbbbbbbbbbbbbbbbbbbb').databaseName, 'cr_t_bbbbbbbbbbbbbbbbbbbbbbbb');
   assert.ok(tenants.dbNameFor('bbbbbbbbbbbbbbbbbbbbbbbb').length <= 38, 'Atlas giới hạn tên database 38 byte');
-  assert.strictEqual(tenants.keyFor(shopA, 'demo'), 'demo');
+  assert.strictEqual(tenants.keyFor(shopA, 'demo'), 't_bbbbbbbbbbbbbbbbbbbbbbbb');
+  assert.strictEqual(tenants.dbForKey('demo'), null);
   assert.strictEqual(tenants.keyFor({ ...shopB, sharedWorkspaces: true }, 'real'), 'real', 'thành viên nhóm dùng kho chung');
   assert.strictEqual(tenants.isShared(shopB._id), true, 'ghi nhớ quyền kho chung cho vòng canh');
   tenants.isShared(shopB);
@@ -4447,15 +4448,17 @@ test('Tách dữ liệu từng shop: khóa kho, header không chọn được kh
   const r1 = run(base({ user: shopA, workspace: 'real', method: 'GET', originalUrl: '/api/stats', db: workspaces.real }));
   assert.ok(r1.nexted && r1.req.db.databaseName === 'cr_t_bbbbbbbbbbbbbbbbbbbbbbbb', 'kho thật của shop là kho riêng');
   const r2 = run(base({ user: shopA, workspace: 'demo', method: 'POST', originalUrl: '/api/recommendations/decision', db: workspaces.demo }));
-  assert.strictEqual(r2.code, 403, 'shop không ghi vào kho mô phỏng chung');
+  assert.strictEqual(r2.code, 410, 'không chuyển lệnh ghi của demo cũ sang dữ liệu thật');
   const r3 = run(base({ user: shopA, workspace: 'demo', method: 'POST', originalUrl: '/api/chat', db: workspaces.demo }));
-  assert.ok(r3.nexted, 'hỏi trợ lý trên kho mô phỏng vẫn được');
+  assert.strictEqual(r3.code, 410, 'client cũ cần tải lại cả khi hỏi trợ lý');
   const r4 = run(base({ user: demo, workspace: 'demo', method: 'POST', originalUrl: '/api/recommendations/decision', db: workspaces.demo }));
-  assert.ok(r4.nexted, 'tài khoản mẫu vẫn thao tác trên kho mô phỏng');
+  assert.strictEqual(r4.code, 410, 'tài khoản mẫu cũng không ghi vào kho đã bỏ');
+  const legacyRead = run(base({ user: shopA, workspace: 'demo', method: 'GET', originalUrl: '/api/stats', db: workspaces.demo }));
+  assert.strictEqual(legacyRead.req.db.databaseName, 'cr_t_bbbbbbbbbbbbbbbbbbbbbbbb');
   // Webhook live không đăng nhập: chỉ khóa kho đã có mới đổi được kho; khóa bịa giữ kho mặc định
-  const hook = (key) => run(base({ workspace: 'demo', method: 'POST', originalUrl: '/api/live/sessions/aaaaaaaaaaaaaaaaaaaaaaaa/comments', db: workspaces.demo, get: (h) => (h === 'X-Workspace' ? key : null) }));
+  const hook = (key) => run(base({ workspace: 'real', method: 'POST', originalUrl: '/api/live/sessions/aaaaaaaaaaaaaaaaaaaaaaaa/comments', db: workspaces.real, get: (h) => (h === 'X-Workspace' ? key : null) }));
   assert.strictEqual(hook('t_bbbbbbbbbbbbbbbbbbbbbbbb').req.db.databaseName, 'cr_t_bbbbbbbbbbbbbbbbbbbbbbbb');
-  assert.strictEqual(hook('t_dddddddddddddddddddddddd').req.db.databaseName, 'x_demo', 'khóa kho bịa không tạo database mới');
+  assert.strictEqual(hook('t_dddddddddddddddddddddddd').req.db.databaseName, 'x_real', 'khóa kho bịa không tạo database mới');
 });
 
 testAsync('Theo dõi kênh: kênh lên live thì tự mở phiên một lần; đang có phiên thì thôi; bị chặn thì nghỉ; kho mô phỏng bỏ qua', async () => {
@@ -6745,6 +6748,56 @@ testAsync('Thu thập: ảnh chụp sản phẩm (giá, đã bán) lưu cả khi
   await realCollector.collectReal(mockDb, opts, deps);
   assert.strictEqual(snaps.length, 2, 'lần hai không có đánh giá mới vẫn lưu ảnh chụp');
   assert.strictEqual(snaps[1].quantitySold, 120);
+});
+
+test('Bất đồng mới mở lại hàng duyệt, nhãn người vẫn thắng và lần duyệt sau đóng hàng', () => {
+  const { applyHumanLabels } = require('../services/context_compute');
+  const row = { _id: 'recheck', sentiment: 'Negative', category: 'Delivery', subCategory: 'LateDelivery', analysisReview: { status: 'needs_review', checkedAt: '2026-12-12T01:00:00Z' } };
+  const label = { feedbackId: 'recheck', correctSentiment: 'Positive', correctCategory: 'Other', at: '2026-12-11T01:00:00Z' };
+  applyHumanLabels([row], [label]);
+  assert.strictEqual(row.sentiment, 'Positive');
+  assert.strictEqual(row.needsReview, true);
+  assert.strictEqual(insights.auditSample([row], new Set(['recheck']), 10, Math.random, 'review').remaining, 1);
+  assert.strictEqual(insights.auditSample([row], new Set(['recheck']), 10, Math.random, 'random').remaining, 0);
+  applyHumanLabels([row], [{ ...label, at: '2026-12-12T02:00:00Z' }]);
+  assert.strictEqual(row.needsReview, false);
+  assert.strictEqual(row.analysisReview.status, 'human_confirmed');
+  assert.strictEqual(insights.auditSample([row], new Set(['recheck']), 10, Math.random, 'review').remaining, 0);
+  assert.deepStrictEqual(insights.auditSelection(row, { sentimentCorrect: true, categoryCorrect: true }), { sentiment: 'Positive', category: 'Other', cause: null });
+  assert.strictEqual(row.machineLabel.sentiment, 'Negative', 'giữ nhãn máy gốc để đo, không dùng nó làm giá trị xác nhận lại');
+});
+
+test('Rà soát L3: bắt buộc bằng chứng, đối chiếu hai lượt và giữ nhãn người', () => {
+  const { reviewDecision, needsVerification } = require('../services/label_review');
+  const item = { text: 'Máy không lên nguồn.', productName: 'Nồi chiên không dầu BlueStone AFB-5880' };
+  const original = { sentiment: 'Neutral', category: 'Other', subCategory: null, rootCauses: [] };
+  const proposal = { labelledBy: 'llm', labelProvenance: { model: 'test-model', provider: 'test' }, sentiment: 'Negative', category: 'ProductQuality', subCategory: 'TechnicalDefect', rootCauses: ['NO_POWER'], rootEvidence: [{ key: 'NO_POWER', quote: 'không lên nguồn' }] };
+  const accepted = reviewDecision(item, original, proposal, proposal);
+  assert.strictEqual(accepted.status, 'reviewed');
+  assert.strictEqual(accepted.proposal.labelledBy, 'llm');
+  assert.strictEqual(accepted.apply, true);
+  assert.strictEqual(reviewDecision(item, original, { ...proposal, rootEvidence: [] }, proposal).apply, false);
+  assert.strictEqual(reviewDecision(item, original, proposal, { ...proposal, sentiment: 'Neutral' }).status, 'needs_review');
+  assert.strictEqual(reviewDecision(item, original, proposal, proposal, { humanReviewed: true }).apply, false);
+  assert.strictEqual(reviewDecision(item, original, { ...proposal, labelledBy: 'rules' }, proposal).status, 'failed');
+  const absentRoot = { ...proposal, rootCauses: [], rootEvidence: [] };
+  assert.strictEqual(reviewDecision(item, original, absentRoot, absentRoot).status, 'needs_review');
+  assert.strictEqual(reviewDecision({ text: 'Ok' }, { ...original, sentiment: 'Positive' }, { ...original, sentiment: 'Positive', labelledBy: 'llm', labelProvenance: proposal.labelProvenance }, null).status, 'reviewed');
+  assert.strictEqual(needsVerification([{ ...original, sentiment: 'Positive' }, original], { ...original, sentiment: 'Positive' }), true, 'câu trùng nhưng nhãn cũ khác nhau vẫn cần đối chiếu');
+});
+
+testAsync('Checkpoint thiếu L3 phải gọi LLM; LLM không chạy được thì giữ hàng chờ duyệt', async () => {
+  const vc = require('../services/visobert_client');
+  const ai = require('../services/ai_analyzer');
+  const item = { text: 'Máy không lên nguồn.', productName: 'Nồi chiên không dầu BlueStone' };
+  const old = vc.toAnalysis({ sentiment: 'Negative', category: 'ProductQuality', cause: 'TechnicalDefect', causeConfidence: 0.99, causeUncertain: false });
+  assert.strictEqual(old.modelConfidence.hasRootHead, false);
+  assert.strictEqual(vc.isConfidentPrediction(old, { isAppliance: true }), false);
+  const offline = await ai.analyzeFeedbackBatch([item], { hasLlm: false, predictAnalysis: async () => [old] });
+  assert.strictEqual(offline[0].needsReview, true);
+  const failedLlm = await ai.analyzeFeedbackBatch([item], { hasLlm: true, predictAnalysis: async () => [old], analyzeChunkWithLLM: async () => [{ labelledBy: 'rules' }] });
+  assert.strictEqual(failedLlm[0].needsReview, true);
+  assert.strictEqual(failedLlm[0].labelledBy, 'visobert');
 });
 
 (async () => {

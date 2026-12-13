@@ -19,7 +19,7 @@ const DEFAULT_SETTINGS = {
   muteUntil: null
 };
 
-const VALID_WORKSPACES = new Set(['real', 'demo']);
+const VALID_WORKSPACES = new Set(['real']);
 const VALID_LEVELS = new Set(['critical', 'high', 'all']);
 
 async function ensureButlerIndexes(authDb) {
@@ -83,7 +83,9 @@ async function getLink(authDb, userId) {
     },
     { upsert: true, returnDocument: 'after' }
   );
-  return unwrapFindAndModify(res);
+  const link = unwrapFindAndModify(res);
+  // Cấu hình cũ có thể còn ghi demo; giao diện chỉ còn kho thật.
+  return link ? { ...link, settings: { ...DEFAULT_SETTINGS, ...link.settings, workspace: 'real' } } : null;
 }
 
 /** Tìm bản ghi kết nối theo chatId của Zalo */
@@ -105,7 +107,7 @@ function validateSettingsPatch(patch = {}) {
   const updates = {};
   if ('workspace' in patch) {
     if (!VALID_WORKSPACES.has(patch.workspace)) {
-      throw badRequest('Kho dữ liệu phải là "real" hoặc "demo".');
+      throw badRequest('Ứng dụng chỉ sử dụng kho dữ liệu thật (real).');
     }
     updates['settings.workspace'] = patch.workspace;
   }
@@ -252,7 +254,7 @@ async function saveLastList(authDb, userId, lastList) {
 }
 
 /** Lưu một tin nhắn vào lịch sử chung web và Zalo */
-async function saveMessage(authDb, { userId, channel, role, text, reply = null, workspace = 'real', at = new Date() }) {
+async function saveMessage(authDb, { userId, channel, role, text, reply = null, workspace: _workspace = 'real', at = new Date() }) {
   const uid = toObjectId(userId);
   const doc = {
     userId: uid,
@@ -260,7 +262,7 @@ async function saveMessage(authDb, { userId, channel, role, text, reply = null, 
     role: role === 'butler' ? 'butler' : 'user',
     text: String(text ?? '').slice(0, 4000),
     reply: reply || null,
-    workspace: workspace === 'demo' ? 'demo' : 'real',
+    workspace: 'real',
     at: at instanceof Date ? at : new Date(at)
   };
   const r = await authDb.collection('butler_messages').insertOne(doc);

@@ -10,10 +10,10 @@ import {
  * Thanh bên chia ba nhóm (việc hằng ngày, phân tích, dữ liệu) để chủ shop
  * thấy ngay năm việc dùng mỗi ngày ở trên cùng. Ba trang còn lại vẫn
  * mở được trong chế độ chủ shop từ đúng chỗ người ta cần tới chúng
- * (chế độ đầy đủ còn hiện cả ba trong nhóm Công cụ):
+ * (chế độ đầy đủ thêm Báo cáo trong nhóm Phân tích):
  *   Báo cáo         — nút "Xuất báo cáo" trên thanh lọc, và Ctrl+K
  *   Cài đặt         — menu người dùng ở cuối thanh bên, và Ctrl+K
- *   Phòng thí nghiệm — dòng trạng thái mô hình ở cuối thanh bên, và Ctrl+K
+ *   Phòng thí nghiệm — menu tài khoản ở cuối thanh bên, và Ctrl+K
  */
 export const NAV = [
   // Nhóm đầu là việc chủ shop làm mỗi ngày: không cần nhãn, đứng ngay dưới ô chọn kho
@@ -34,7 +34,7 @@ export const NAV = [
     group: 'Phân tích',
     items: [
       { to: '/insights', label: 'Bảng số liệu', icon: ChartColumnBig, advanced: true },
-      { to: '/analytics', label: 'Phân tích nguyên nhân', icon: ScanSearch, advanced: true }
+      { to: '/analytics', label: 'Phân tích nguyên nhân', short: 'Nguyên nhân', icon: ScanSearch, advanced: true }
     ]
   },
   {
@@ -48,19 +48,21 @@ export const NAV = [
 
 /**
  * Chế độ chủ shop (lib/ownerMode.js): một nhóm việc hằng ngày gồm mọi trang không
- * đánh dấu `advanced`, rồi nhóm "Nâng cao" chỉ hiện khi người dùng mở ra.
+ * đánh dấu `advanced`, rồi nhóm "Nâng cao" có thể đóng/mở. Bản đầy đủ chia
+ * các trang chuyên sâu thành ba nhóm, không kéo dài thành một danh sách.
  */
-export function navFor(owner, advancedOpen) {
-  if (!owner) return [...NAV, {
-    group: 'Công cụ',
-    items: HIDDEN_PAGES.filter((item) => ['/reports', '/settings', '/lab'].includes(item.to))
-  }];
+export function navFor(owner) {
   const all = NAV.flatMap((g) => g.items);
-  const daily = all.filter((i) => !i.advanced);
-  const advanced = all.filter((i) => i.advanced);
+  const pick = (paths) => paths.map((path) => [...all, ...HIDDEN_PAGES].find((item) => item.to === path));
+  if (!owner) return [
+    { group: 'Hằng ngày', hideLabel: true, items: pick(['/dashboard', '/butler', '/feedbacks', '/risk']) },
+    { group: 'Vận hành', icon: FolderKanban, items: pick(['/cases', '/live']) },
+    { group: 'Phân tích', icon: ChartColumnBig, items: pick(['/insights', '/analytics', '/reports']) },
+    { group: 'Dữ liệu', icon: DatabaseZap, items: pick(['/data', '/trust']) }
+  ];
   return [
-    { group: 'Hằng ngày', hideLabel: true, items: daily },
-    ...(advancedOpen ? [{ group: 'Nâng cao', items: advanced }] : [])
+    { group: 'Hằng ngày', hideLabel: true, items: all.filter((i) => !i.advanced) },
+    { group: 'Nâng cao', icon: ChartColumnBig, items: all.filter((i) => i.advanced) }
   ];
 }
 

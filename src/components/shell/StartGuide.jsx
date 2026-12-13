@@ -1,9 +1,8 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { FileUp, Link2, FlaskConical, Database, Inbox } from 'lucide-react';
+import { FileUp, Link2, Inbox } from 'lucide-react';
 import { Button } from '../ui';
 import { GlassPanel } from '../ui/Glass';
-import { getWorkspace, switchWorkspace } from '../../lib/workspace';
 import { useWorkspaceEmpty } from '../../lib/workspaceEmpty';
 
 /**
@@ -32,23 +31,6 @@ const realWays = [
     text: 'File CSV hoặc Excel xuất từ sàn, Google Form hay bảng tự ghi, cả file đơn hàng của trang người bán. Tên và số điện thoại được che trước khi lưu.',
     action: 'Nạp file CSV',
     to: '/data?tab=file'
-  },
-  {
-    icon: FlaskConical,
-    title: 'Xem thử bằng dữ liệu mô phỏng',
-    text: 'Kho mô phỏng có sẵn phản hồi và vài sự cố cài sẵn, để xem hệ thống phát hiện vấn đề ra sao trước khi dùng dữ liệu của mình.',
-    action: 'Chuyển sang kho mô phỏng',
-    onClick: () => switchWorkspace('demo')
-  }
-];
-
-const demoWays = [
-  {
-    icon: Database,
-    title: 'Dùng dữ liệu thật',
-    text: 'Kho dữ liệu thật nhận đánh giá thu thập từ sàn và file phản hồi của shop.',
-    action: 'Chuyển sang dữ liệu thật',
-    onClick: () => switchWorkspace('real')
   }
 ];
 
@@ -64,19 +46,16 @@ const WayAction = ({ way }) =>
   );
 
 export const StartGuide = () => {
-  const real = getWorkspace() === 'real';
-  const ways = real ? realWays : demoWays;
+  const ways = realWays;
   return (
     <GlassPanel as="section" tone="strong" aria-labelledby="start-title" className="mt-2 mb-8 px-5 py-6 sm:px-8 sm:py-8">
       <h1 id="start-title" className="max-w-[30ch] text-display font-semibold tracking-[-0.02em] text-ink-hi">
-        {real ? 'Kho dữ liệu thật chưa có phản hồi nào.' : 'Kho mô phỏng đang trống.'}
+        Kho dữ liệu thật chưa có phản hồi nào.
       </h1>
       <p className="mt-3 max-w-[60ch] text-base leading-relaxed text-ink-mid">
-        {real
-          ? 'Chọn một cách dưới đây để có dữ liệu.'
-          : 'Kho này chưa được nạp dữ liệu mô phỏng. Người quản trị nạp lại trên máy chủ, hoặc chuyển sang dữ liệu thật.'}
+        Chọn một cách dưới đây để có dữ liệu.
       </p>
-      <ul className={`mt-8 grid gap-x-8 gap-y-6 border-t border-line-soft pt-6 ${ways.length > 1 ? 'lg:grid-cols-3' : ''}`}>
+      <ul className="mt-8 grid gap-x-8 gap-y-6 border-t border-line-soft pt-6 lg:grid-cols-2">
         {ways.map((w) => (
           <li key={w.title} className="flex min-w-0 flex-col">
             <w.icon size={20} className="text-accent" aria-hidden="true" />
@@ -97,13 +76,12 @@ export const NoDataNotice = () => {
   const { pathname } = useLocation();
   const empty = useWorkspaceEmpty();
   if (empty !== true || SKIP.some((p) => pathname.startsWith(p))) return null;
-  const real = getWorkspace() === 'real';
   return (
     <div role="status" className="cx mt-2 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-ctrl bg-accent-dim px-4 py-3 text-sm text-ink-hi">
       <span className="flex min-w-0 items-center gap-2.5">
         <Inbox size={16} className="shrink-0 text-accent" aria-hidden="true" />
         <span>
-          {real ? 'Kho dữ liệu thật chưa có phản hồi nào' : 'Kho mô phỏng đang trống'}, nên các số trên trang này đều bằng 0.
+          Kho dữ liệu thật chưa có phản hồi nào, nên các số trên trang này đều bằng 0.
         </span>
       </span>
       <Button as={Link} to="/dashboard" variant="link" size="sm">

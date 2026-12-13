@@ -1,22 +1,18 @@
 /**
  * TÁCH DỮ LIỆU TỪNG SHOP
  * ==================================================================
- * Trước bản này mọi tài khoản dùng chung hai kho (demo, real): một shop mới đăng
- * ký đọc được toàn bộ đánh giá, đơn hàng và quyết định của shop khác (kiểm thử
- * 24/11). Nay:
- *
- *  - Tài khoản mẫu (demo@customerradar.vn) giữ hai kho chung như cũ: kho mô phỏng
- *    và kho thật trưng bày (đánh giá Tiki tự thu thập). Kịch bản demo không đổi.
+ * Chỉ sử dụng dữ liệu thật; kho mô phỏng chung đã được ngừng sử dụng.
+ *  - Tài khoản trải nghiệm (demo@customerradar.vn) đọc kho thật trưng bày.
  *  - Mọi tài khoản khác có KHO THẬT RIÊNG: database `cr_t_<mã tài khoản>` (dbNameFor),
  *    tạo khi dùng lần đầu. Đánh giá, đơn, quyết định, hồ sơ, phiên live của shop
  *    nằm trong đó và chỉ tài khoản đó đọc được.
- *  - Kho mô phỏng là dữ liệu dựng sẵn để xem thử: shop khác chỉ ĐỌC (lệnh ghi bị
- *    chặn), để tên người quyết định, nhãn duyệt của shop này không lộ sang shop kia.
+ *  - Yêu cầu ghi mang khóa demo cũ bị chặn; yêu cầu đọc cũ chuyển về kho thật
+ *    của đúng tài khoản, không truy cập dữ liệu shop khác.
  *
  * Khóa kho (`key`) là tên gọi trong bộ nhớ cho các phần chạy nền (phiên live, quản
- * gia, sự cố): 'demo', 'real' (kho thật trưng bày) hoặc 't_<mã tài khoản>'. Hai shop
+ * gia, sự cố): 'real' (kho thật trưng bày) hoặc 't_<mã tài khoản>'. Hai shop
  * cùng chọn "Dữ liệu thật" nên có hai khóa khác nhau, phiên live và sự cố không lẫn.
- * Header X-Workspace của trình duyệt chỉ nhận 'demo' hoặc 'real'; không ai chọn được
+ * Header X-Workspace của trình duyệt dùng 'real'; không ai chọn được
  * khóa của shop khác (riêng webhook live nhận khóa 't_' vì đã có khóa nhập của phiên).
  */
 const TENANT_KEY_RE = /^t_[a-f0-9]{24}$/;
@@ -26,7 +22,7 @@ let state = null;
 /**
  * @param {object} o
  *   client      MongoClient đã kết nối
- *   workspaces  sổ kho dùng chung với mọi phần chạy nền ({ demo, real }); kho riêng
+ *   workspaces  sổ kho dùng chung với mọi phần chạy nền ({ real }); kho riêng
  *               được thêm vào đây khi dùng, để vòng canh quản gia và tự nối lại phiên
  *               live thấy chúng mà không phải đổi chữ ký hàm
  *   authDb      database tài khoản
@@ -42,7 +38,7 @@ function init({ client, workspaces, authDb, ensureIndexes = null, demoUserId = n
     demoUserId: demoUserId ? String(demoUserId) : null,
     realBase: workspaces.real.databaseName,
     indexed: new Set(),
-    // Tài khoản dùng hai kho chung: tài khoản mẫu, quản trị viên và người được cấp
+    // Tài khoản dùng kho thật chung: tài khoản trải nghiệm, quản trị viên và người được cấp
     // `sharedWorkspaces: true` (thành viên nhóm quản kho trưng bày)
     shared: new Set(demoUserId ? [String(demoUserId)] : [])
   };
@@ -57,7 +53,7 @@ const isTenantKey = (key) => TENANT_KEY_RE.test(String(key || ''));
 const isRealKey = (key) => key === 'real' || isTenantKey(key);
 
 /**
- * Tài khoản dùng chung hai kho cũ (chưa khởi tạo, ví dụ test thuần, thì coi như chung).
+ * Tài khoản dùng kho thật chung (chưa khởi tạo, ví dụ test thuần, thì coi như chung).
  * Nhận cả tài khoản (đọc thẳng các trường, rồi ghi nhớ) lẫn mã tài khoản (tra sổ ghi nhớ:
  * vòng canh quản gia chỉ có mã).
  */
@@ -114,11 +110,10 @@ function toId(userId) {
 }
 
 /**
- * Khóa kho cho một tài khoản và tên kho người dùng chọn ('demo' | 'real').
- * Shop thường: 'demo' vẫn là kho mô phỏng chung (chỉ đọc), 'real' là kho riêng.
+ * Khóa kho thật cho tài khoản; giá trị workspace cũ không mở lại kho mô phỏng.
+ * Shop thường dùng kho riêng; tài khoản được cấp quyền dùng kho trưng bày.
  */
-function keyFor(userOrId, ws) {
-  if (ws === 'demo') return 'demo';
+function keyFor(userOrId, _ws) {
   if (isShared(userOrId)) return 'real';
   return register(idOf(userOrId)) || 'real';
 }
@@ -126,7 +121,7 @@ function keyFor(userOrId, ws) {
 /** Database theo khóa; khóa lạ thì null */
 function dbForKey(key) {
   if (!state) return null;
-  if (key === 'demo' || key === 'real') return state.workspaces[key];
+  if (key === 'real') return state.workspaces.real;
   if (!isTenantKey(key)) return null;
   return register(key.slice(2)) ? state.workspaces[key] : null;
 }
@@ -142,18 +137,20 @@ async function registerExisting() {
   return users.length;
 }
 
-// Lệnh POST chỉ tính toán, không ghi kho: shop khác vẫn dùng được trên kho mô phỏng
-const DEMO_READONLY_ALLOW = /^\/api\/(chat|reply\/draft|classify|analyze(\/batch)?|model-inputs|test)$/;
 const LIVE_WEBHOOK = /^\/api\/live\/sessions\/[a-f0-9]{24}\/comments$/;
 
 /**
  * Middleware đặt sau requireSession. Đổi req.db của kho thật sang kho riêng của tài
- * khoản, gắn req.wsKey, và chặn ghi vào kho mô phỏng chung với shop không phải tài
- * khoản mẫu.
+ * khoản, gắn req.wsKey, và chặn mọi yêu cầu ghi còn dùng khóa demo cũ.
  */
 function middleware() {
   return (req, res, next) => {
+    if (req.workspace === 'demo' && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      return res.status(410).json({ error: 'Kho mô phỏng đã ngừng sử dụng. Tải lại trang để dùng dữ liệu thật.', code: 'workspace_retired' });
+    }
+    req.workspace = 'real';
     if (!state) { req.wsKey = req.workspace; return next(); }
+    req.db = state.workspaces.real;
     const path = String(req.originalUrl || req.url || '').split('?')[0];
     if (!req.user) {
       // Webhook live không có phiên đăng nhập: khóa 't_' chọn kho, khóa nhập của phiên giữ cửa
@@ -169,13 +166,6 @@ function middleware() {
     const key = keyFor(req.user, req.workspace);
     req.wsKey = key;
     req.db = dbForKey(key) || req.db;
-    if (req.workspace === 'demo' && !isShared(req.user) && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)
-      && !DEMO_READONLY_ALLOW.test(path) && /^\/api\/(?!auth\/|admin\/|butler\/|billing\/)/.test(path)) {
-      return res.status(403).json({
-        error: 'Kho mô phỏng chỉ để xem thử. Dữ liệu của shop bạn nằm ở kho Dữ liệu thật (chọn ở góc trên thanh bên).',
-        code: 'demo_readonly'
-      });
-    }
     next();
   };
 }

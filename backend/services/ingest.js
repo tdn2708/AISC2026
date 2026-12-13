@@ -150,6 +150,7 @@ function buildFeedbackDocs(rawReviews, aiResults, meta) {
       aspects: Array.isArray(ai.aspects) ? ai.aspects : [],
       // Nhãn do đâu gán (visobert / llm / rules / cascade) — để biết độ tin của nhãn
       labelledBy: ai.labelledBy || null,
+      ...(ai.labelProvenance ? { labelProvenance: ai.labelProvenance } : {}),
       // Mỉa mai và các phiếu bầu nhãn (label_cascade.js); câu bất đồng chờ người duyệt
       ...(ai.sarcasm ? { sarcasm: ai.sarcasm } : {}),
       ...(ai.labelVotes ? { labelVotes: ai.labelVotes } : {}),
