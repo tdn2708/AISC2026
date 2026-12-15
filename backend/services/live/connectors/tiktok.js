@@ -21,26 +21,48 @@ function cleanTarget(target) {
   return (m ? m[1] : s.replace(/^@/, '')).trim();
 }
 
-function createTikTokConnector({ target }) {
+function createTikTokConnector({ target }, { loadLibrary = () => import('tiktok-live-connector'), schedule = setTimeout, cancel = clearTimeout, now = Date.now } = {}) {
   const uniqueId = cleanTarget(target);
   let conn = null;
   let stopped = false;
   let retries = 0;
   let timer = null;
+  let connectedAt = null;
+
+  function closeConnection() {
+    const old = conn;
+    conn = null;
+    try { Promise.resolve(old?.disconnect()).catch(() => {}); } catch { /* đã đóng */ }
+  }
+
+  function finish(emit, event) {
+    stopped = true;
+    cancel(timer);
+    timer = null;
+    closeConnection();
+    emit(event);
+  }
 
   async function open(emit) {
-    const lib = await import('tiktok-live-connector');
+    const lib = await loadLibrary();
+    if (stopped) return;
     const { TikTokLiveConnection, WebcastEvent, ControlEvent } = lib;
-    conn = new TikTokLiveConnection(uniqueId, {
+    closeConnection();
+    const current = conn = new TikTokLiveConnection(uniqueId, {
       signApiKey: process.env.TIKTOK_SIGN_API_KEY || undefined,
       processInitialData: true,
       enableExtendedGiftInfo: false
+    });
+    let connected = false;
+    let disconnected = false;
+    const on = (event, handler) => current.on(event, (...args) => {
+      if (!stopped && conn === current && !disconnected) handler(...args);
     });
 
     // Tên trường đổi theo phiên bản giao thức của TikTok (đo thực tế 11/2026,
     // proto v3): nội dung ở `content` (tài liệu cũ ghi `comment`), tên tài
     // khoản ở `displayId`, số người xem ở `total` dạng chuỗi. Đọc cả hai đời.
-    conn.on(WebcastEvent.CHAT, (d) => {
+    on(WebcastEvent.CHAT, (d) => {
       const text = d?.content ?? d?.comment;
       if (!text) return;
       const u = d.user || {};
@@ -54,28 +76,38 @@ function createTikTokConnector({ target }) {
         ts: Number.isFinite(created) && created > 0 ? new Date(created) : new Date()
       });
     });
-    conn.on(WebcastEvent.ROOM_USER, (d) => {
+    on(WebcastEvent.ROOM_USER, (d) => {
       const n = Number(d?.viewerCount ?? d?.total ?? d?.totalUser);
-      if (Number.isFinite(n) && n > 0) emit({ type: 'viewers', count: n });
+      if (Number.isFinite(n) && n >= 0) emit({ type: 'viewers', count: n });
     });
-    conn.on(WebcastEvent.LIKE, (d) => {
+    on(WebcastEvent.LIKE, (d) => {
       const n = Number(d?.totalLikeCount ?? d?.total);
       if (Number.isFinite(n) && n > 0) emit({ type: 'likes', total: n });
     });
-    conn.on(WebcastEvent.STREAM_END, () => {
-      stopped = true;
-      emit({ type: 'end', reason: 'Chủ phiên đã tắt live' });
+    on(WebcastEvent.STREAM_END, () => {
+      finish(emit, { type: 'end', reason: 'Chủ phiên đã tắt live' });
     });
-    conn.on(ControlEvent.DISCONNECTED, () => {
-      if (stopped) return;
-      scheduleReconnect(emit, 'Mất kết nối với TikTok');
+    on(ControlEvent.DISCONNECTED, () => {
+      disconnected = true;
+      // connect() đang chờ sẽ tự báo lỗi cho bên gọi, tránh hai vòng thử lại.
+      if (connected) scheduleReconnect(emit, 'Mất kết nối với TikTok');
     });
-    conn.on(ControlEvent.ERROR, (e) => {
+    on(ControlEvent.ERROR, (e) => {
       console.warn('[LIVE/TikTok]', e?.info || e?.message || e);
     });
+    // Bản hiện tại phát websocketData/decodedData; rawData chỉ còn ở nhánh legacy.
+    for (const event of new Set([ControlEvent.WEBSOCKET_DATA, ControlEvent.DECODED_DATA, ControlEvent.RAW_DATA].filter(Boolean))) {
+      on(event, () => emit({ type: 'heartbeat' }));
+    }
 
-    const state = await conn.connect();
-    retries = 0;
+    const state = await current.connect();
+    if (stopped || conn !== current) {
+      try { await current.disconnect(); } catch { /* đã đóng */ }
+      return;
+    }
+    if (disconnected) throw new Error('Kết nối TikTok bị ngắt trong lúc mở');
+    connected = true;
+    connectedAt = now();
     // Thông tin phòng nằm ở roomInfo.data (thư viện 2.x), bản cũ để thẳng ở roomInfo
     const room = state?.roomInfo?.data || state?.roomInfo || {};
     emit({ type: 'connected', info: { roomId: state?.roomId || null, title: room.title || null, channel: room.owner?.nickname || null } });
@@ -84,15 +116,29 @@ function createTikTokConnector({ target }) {
   }
 
   function scheduleReconnect(emit, why) {
-    if (stopped) return;
+    if (stopped || timer !== null) return;
+    // Chỉ xóa số lần lỗi sau một phút hoạt động ổn định, tránh vòng nối/ngắt vô hạn.
+    if (connectedAt !== null && now() - connectedAt >= 60000) retries = 0;
+    connectedAt = null;
+    closeConnection();
+    if (/đang không phát live/i.test(why)) {
+      finish(emit, { type: 'end', reason: why });
+      return;
+    }
+    if (/tạm chặn|giới hạn lượt/i.test(why)) {
+      finish(emit, { type: 'error', message: why });
+      return;
+    }
     if (retries >= MAX_RETRIES) {
-      emit({ type: 'error', message: `${why}. Đã thử nối lại ${MAX_RETRIES} lần không được.` });
+      finish(emit, { type: 'error', message: `${why}. Đã thử nối lại ${MAX_RETRIES} lần không được.` });
       return;
     }
     retries += 1;
     const wait = Math.min(30000, 2000 * 2 ** (retries - 1));
     emit({ type: 'reconnecting', attempt: retries, waitMs: wait });
-    timer = setTimeout(() => {
+    timer = schedule(() => {
+      timer = null;
+      if (stopped) return;
       open(emit).catch((e) => scheduleReconnect(emit, explain(e)));
     }, wait);
   }
@@ -105,13 +151,16 @@ function createTikTokConnector({ target }) {
       try {
         await open(emit);
       } catch (e) {
+        if (stopped) return;
+        closeConnection();
         throw new Error(explain(e));
       }
     },
     stop() {
       stopped = true;
-      clearTimeout(timer);
-      try { conn?.disconnect(); } catch { /* đã đóng */ }
+      cancel(timer);
+      timer = null;
+      closeConnection();
     }
   };
 }
@@ -121,13 +170,13 @@ function explain(e) {
   const name = e?.constructor?.name || e?.name || '';
   const msg = String(e?.message || e || '');
   if (/UserOffline|offline|isn't online|not.*live/i.test(name + msg)) return 'Tài khoản này đang không phát live';
+  if (/DEVICE_BLOCKED/i.test(msg)) return 'TikTok đang tạm chặn máy chủ này vì kết nối quá nhiều lần; đợi 15-30 phút hoặc đặt TIKTOK_SIGN_API_KEY';
+  if (/rate.?limit|429/i.test(msg)) return 'Máy chủ ký của TikTok đang giới hạn lượt; đặt TIKTOK_SIGN_API_KEY hoặc thử lại sau ít phút';
   // Máy chủ ký (Euler Stream) lỗi phía họ: tạm thời, hub sẽ tự thử lại
   if (/Sign Error|sign server|SignAPIError/i.test(name + msg)) {
     const code = msg.match(/status (\d{3})/)?.[1];
     return `Máy chủ ký kết nối TikTok đang lỗi tạm thời${code ? ` (mã ${code})` : ''}`;
   }
-  if (/DEVICE_BLOCKED/i.test(msg)) return 'TikTok đang tạm chặn máy chủ này vì kết nối quá nhiều lần; đợi 15-30 phút hoặc đặt TIKTOK_SIGN_API_KEY';
-  if (/rate.?limit|429/i.test(msg)) return 'Máy chủ ký của TikTok đang giới hạn lượt; đặt TIKTOK_SIGN_API_KEY hoặc thử lại sau ít phút';
   if (/not found|404|user.*not.*exist/i.test(msg)) return 'Không tìm thấy tài khoản TikTok này';
   return `Không kết nối được TikTok: ${msg.slice(0, 160)}`;
 }

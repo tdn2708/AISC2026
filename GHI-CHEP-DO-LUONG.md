@@ -89,3 +89,13 @@ Tải: khởi động, mở 27 trang ở hai kho, xuất CSV, hỏi trợ lý, g
 - Dữ liệu thật sự giữ nhỏ: heap luồng chính 105 đến 147 MB; luồng tính lúc xong 118 MB (15.825 câu); bản sao gửi sang luồng tính 7 đến 8 MB, kết quả trả về 19 MB. Tính riêng lẻ: Trust Layer +99 MB đỉnh, điểm đau +68 MB.
 - Nguyên nhân: (1) V8 lấy trần heap theo RAM máy vật lý (2.096 MB trên WSL 7,6 GB), dọn rác lười; `v8.setFlagsFromString` lúc chạy KHÔNG đổi được trần. (2) glibc giữ vùng nhớ đã trả của các luồng (RSS lúc nghỉ hơn heap đã cấp + ngoài heap khoảng 120 MB).
 - Có cờ `--max-old-space-size` thì luồng tính thừa hưởng trần đó và bỏ qua `resourceLimits`. Không cờ: luồng tính hết heap ở 64 và 96 MB, chạy được ở 144 MB; code tự tăng trần 64 -> 96 -> 144.
+
+## Livestream ngắt kết nối, kiểm tra ngày 15/12/2026
+
+- Đọc metadata 12 phiên TikTok gần nhất trong kho BlueStone. Có 11 phiên báo lỗi máy chủ ký kết nối, chưa có `startedAt`, được tạo cách nhau khoảng 10 phút. Phiên còn lại kết thúc vì tài khoản không phát live. Đây là bằng chứng nhiều lần mở kết nối thất bại, chưa đủ kết luận về tỉ lệ ngắt giữa một phiên đang phát.
+- Sửa vòng nối lại TikTok để mỗi lần ngắt chỉ có một lịch thử, đóng kết nối cũ, bỏ sự kiện trả muộn và dừng sau 5 lần nối/ngắt liên tục. Chỉ reset bộ đếm sau ít nhất 60 giây hoạt động. Không thử tiếp ngay khi bị chặn hoặc giới hạn lượt.
+- Theo dõi hoạt động bằng `websocketData` và `decodedData` của thư viện TikTok hiện tại, giữ `rawData` cho nhánh cũ. YouTube phát heartbeat khi nhận phản hồi chat hợp lệ dù không có bình luận mới. Mất toàn bộ dữ liệu quá ngưỡng vẫn kích hoạt phát hiện treo.
+- Runtime không hồi sinh phiên đã dừng, không để lỗi trả muộn đóng kết nối thay thế, ghi nốt bình luận khi kết nối lỗi dứt điểm. Kênh tự theo dõi lưu cả lỗi mở kết nối, nghỉ tăng dần 10/20/40/60 phút, tránh các nhịp dò chồng nhau trong cùng tiến trình.
+- Kiểm thử bằng kết nối giả, đồng hồ giả và database trong bộ nhớ ở `backend/test/live_connection.test.js`. Một bài chạy đường giải mã của thư viện TikTok đã cài với kết nối mạng được thay bằng stub. Không mở live hay ghi vào dữ liệu thật khi kiểm thử.
+- Kết quả `cd backend && npm test` đạt 325/325, gồm 302 bài cũ, 2 bài áp dụng nhãn và 21 bài hồi quy kết nối. `npm run check` đạt 33/33 mục. Nhật ký chạy local ở `../live-disconnect-tests.log` và `../live-disconnect-check.log`.
+- Chưa đo lại trên phiên đang phát thật và chưa triển khai bản sửa lên máy chủ. Lỗi dịch vụ ký bên ngoài vẫn có thể khiến TikTok không kết nối được. Bản sửa xử lý vòng đời, thời gian chờ và trạng thái của app.

@@ -51,10 +51,10 @@ const BACKLOG_GRACE_MS = 2 * 60 * 1000;
 // Nối lại sau khi treo: chờ giữa các lần thử (5 lần, tổng khoảng 7,5 phút)
 const REOPEN_WAITS_MS = (process.env.LIVE_REOPEN_WAITS_MS || '15000,30000,60000,120000,240000').split(',').map(Number);
 // Lời báo của bộ kết nối khi chủ kênh đã tắt live: kết thúc phiên, không thử lại
-// Lỗi tạm thời đáng thử lại (máy chủ ký, mạng, giới hạn lượt, trang trò chuyện tạm không đọc được)
-// (TikTok "tạm chặn" DEVICE_BLOCKED KHÔNG thử lại: nối thêm chỉ kéo dài thời gian bị chặn)
-const TRANSIENT_RE = /máy chủ ký|sign|50\d|timeout|timed out|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|network|giới hạn lượt|rate.?limit|429|Không đọc được trang/i;
-const BLOCKED_RE = /DEVICE_BLOCKED|tạm chặn/i;
+// Lỗi tạm thời đáng thử lại (máy chủ ký, mạng, trang trò chuyện tạm không đọc được).
+// Tạm chặn hoặc giới hạn lượt thì dừng; kênh tự theo dõi nghỉ 60 phút trước lượt tiếp theo.
+const TRANSIENT_RE = /máy chủ ký|sign|50\d|timeout|timed out|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|network|bị ngắt trong lúc mở|Không đọc được trang/i;
+const BLOCKED_RE = /DEVICE_BLOCKED|tạm chặn|giới hạn lượt|rate.?limit|429/i;
 const LIVE_ENDED_RE =/đang không phát live|không đang phát live|đã kết thúc|bản phát lại|tắt tính năng trò chuyện/i;
 const HEARTBEAT_MS = 15000;
 
@@ -368,32 +368,36 @@ class Runtime {
   }
 
   async start() {
+    if (this.stopping || this.disposed || this.status === 'ended') return;
     this.connector = this.connectorFor();
     if (!this.connector) {
       // Nhập tay, webhook: không có kết nối nền tảng, phiên mở ngay
       await this.setStatus('live');
       return;
     }
+    const connector = this.connector;
     try {
-      await this.connector.start((ev) => this.onEvent(ev));
+      await connector.start((ev) => { if (this.connector === connector) this.onEvent(ev); });
+      if (this.connector !== connector) return;
+      if (this.stopping || this.disposed || this.terminalError) return;
       if (this.status === 'connecting') await this.setStatus('live');
     } catch (e) {
-      try { this.connector.stop(); } catch { /* đã đóng */ }
+      try { connector.stop(); } catch { /* đã đóng */ }
+      if (this.connector !== connector) return;
+      if (this.stopping || this.disposed || this.terminalError) return;
       // Lỗi tạm của bên ngoài (máy chủ ký TikTok trả 500, mạng, giới hạn lượt): thử lại giãn dần
       // thay vì bỏ phiên (23/11: phòng TikTok 1.700 người xem hỏng ngay lúc mở vì máy ký lỗi 500).
       // Sai tên, kênh không live, link hỏng thì báo lỗi ngay để người dùng sửa.
-      if (this.isPlatformLive() && TRANSIENT_RE.test(e.message || '')) {
+      if (this.isPlatformLive() && TRANSIENT_RE.test(e.message || '') && !BLOCKED_RE.test(e.message || '')) {
         this.error = `${e.message}. Đang thử nối lại`;
         await this.setStatus('reconnecting').catch(() => {});
         this.health.reconnects += 1;
-        await new Promise((r) => { this.reopenTimer = setTimeout(r, REOPEN_WAITS_MS[0]); });
+        await this.waitToReopen(REOPEN_WAITS_MS[0]);
         if (this.status === 'ended' || this.disposed) return;
         await this.reopen(1);
         return;
       }
-      this.error = e.message;
-      await this.setStatus('error', { error: e.message });
-      this.dispose();
+      await this.fail(e.message);
     }
   }
 
@@ -423,6 +427,7 @@ class Runtime {
   async setStatus(status, extra = {}) {
     if (status !== this.status) this.statusSince = Date.now();
     this.status = status;
+    if (Object.hasOwn(extra, 'error')) this.session.error = extra.error;
     const set = { status, ...extra };
     if (status === 'live' && !this.session.startedAt) {
       set.startedAt = new Date();
@@ -446,6 +451,7 @@ class Runtime {
   }
 
   onEvent(ev) {
+    if (this.stopping || this.disposed || this.terminalError || this.status === 'ended') return;
     this.lastEventAt = Date.now();
     switch (ev.type) {
       case 'comment':
@@ -465,7 +471,11 @@ class Runtime {
       case 'connected':
         this.info = ev.info || null;
         this.error = null;
-        this.setStatus('live').catch(() => {});
+        this.setStatus('live', { error: null }).then(() => {
+          if (!this.stopping && !this.disposed && !this.terminalError) {
+            return require('./follow').recordConnectionSuccess(this.db, this.session);
+          }
+        }).catch(() => {});
         break;
       case 'reconnecting':
         this.health.reconnects += 1;
@@ -475,8 +485,7 @@ class Runtime {
         this.stop(ev.reason || 'Phiên live đã kết thúc').catch(() => {});
         break;
       case 'error':
-        this.error = ev.message;
-        this.setStatus('error', { error: ev.message }).catch(() => {});
+        this.fail(ev.message).catch((e) => console.warn('[LIVE] Ghi lỗi kết nối:', e.message));
         break;
       default:
     }
@@ -487,6 +496,7 @@ class Runtime {
    * người xem, lượt thích) trong STALL_MS. Đóng kết nối cũ, mở lại từ đầu.
    */
   checkStall(now = Date.now()) {
+    if (this.stopping || this.disposed || this.terminalError) return false;
     if (!this.connector || this.status !== 'live' || this.restarting) return false;
     if (this.session.platform !== 'tiktok' && this.session.platform !== 'youtube') return false;
     if (now - this.lastEventAt < STALL_MS) return false;
@@ -509,31 +519,61 @@ class Runtime {
    * thúc phiên như bình thường; thử hết lượt vẫn lỗi mới báo lỗi.
    */
   async reopen(attempt) {
-    if (this.status === 'ended') return;
+    if (this.status === 'ended' || this.stopping || this.disposed || this.terminalError) return;
     const connector = this.connectorFor();
     this.connector = connector;
     try {
-      await connector.start((ev) => this.onEvent(ev));
-      if (this.status !== 'live') await this.setStatus('live');
+      await connector.start((ev) => { if (this.connector === connector) this.onEvent(ev); });
+      if (this.connector !== connector || this.stopping || this.disposed || this.terminalError || this.status === 'ended') {
+        connector.stop();
+        return;
+      }
+      if (this.status === 'connecting' || this.status === 'reconnecting') await this.setStatus('live', { error: null });
       this.error = null;
     } catch (e) {
       try { connector.stop(); } catch { /* đã đóng */ }
+      if (this.connector !== connector || this.stopping || this.disposed || this.terminalError || this.status === 'ended') return;
       if (LIVE_ENDED_RE.test(e.message || '')) {
         await this.stop(e.message);
         return;
       }
       if (attempt + 1 >= REOPEN_WAITS_MS.length || BLOCKED_RE.test(e.message || '')) {
-        this.error = e.message;
-        await this.setStatus('error', { error: e.message });
-        this.dispose();
+        await this.fail(e.message);
         return;
       }
       this.error = `${e.message}. Đang thử nối lại`;
       await this.setStatus('reconnecting').catch(() => {});
       this.health.reconnects += 1;
-      await new Promise((r) => { this.reopenTimer = setTimeout(r, REOPEN_WAITS_MS[attempt]); });
+      await this.waitToReopen(REOPEN_WAITS_MS[attempt]);
       if (this.status === 'ended' || this.disposed) return;
       await this.reopen(attempt + 1);
+    }
+  }
+
+  waitToReopen(ms) {
+    if (this.stopping || this.disposed || this.terminalError) return Promise.resolve();
+    return new Promise((resolve) => {
+      this.cancelReopen = () => {
+        clearTimeout(this.reopenTimer);
+        this.cancelReopen = null;
+        resolve();
+      };
+      this.reopenTimer = setTimeout(this.cancelReopen, ms);
+    });
+  }
+
+  /** Đóng phiên lỗi dứt điểm, ghi nốt bình luận và cho kênh tự theo dõi nghỉ trước lần mở tiếp. */
+  async fail(message) {
+    if (this.terminalError || this.stopping || this.disposed) return;
+    this.terminalError = true;
+    this.error = message;
+    try { this.connector?.stop(); } catch { /* đã đóng */ }
+    try {
+      await this.setStatus('error', { error: message });
+      await require('./follow').recordConnectionFailure(this.db, this.session, message);
+    } finally {
+      await this.flush().catch(() => {});
+      this.dispose();
     }
   }
 
@@ -715,7 +755,9 @@ class Runtime {
   }
 
   async stop(reason) {
-    if (this.status === 'ended') return;
+    if (this.status === 'ended' || this.stopping) return;
+    this.stopping = true;
+    this.cancelReopen?.();
     this.connector?.stop();
     await this.flush().catch(() => {});
     this.status = 'ended';
@@ -752,7 +794,10 @@ class Runtime {
   }
 
   dispose() {
+    if (this.disposed) return;
     this.disposed = true;
+    this.cancelReopen?.();
+    try { this.connector?.stop(); } catch { /* đã đóng */ }
     clearTimeout(this.reopenTimer);
     clearInterval(this.flushTimer);
     clearInterval(this.statsTimer);

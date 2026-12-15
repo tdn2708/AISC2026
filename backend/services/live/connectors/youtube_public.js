@@ -199,7 +199,9 @@ function createYouTubePublicConnector({ videoId, http = axios }) {
     mode: 'public',
     async start(emit) {
       const page = await loadPage();
+      if (stopped) return;
       const info = await title();
+      if (stopped) return;
       emit({ type: 'connected', info: { ...info, source: 'public_chat', allMessages: page.allMessages } });
       for (const c of page.comments) emit(c);
 
@@ -218,6 +220,7 @@ function createYouTubePublicConnector({ videoId, http = axios }) {
           if (!lc) {
             // Không còn khung trò chuyện: phiên đã tắt. Kiểm lại bằng số người xem cho chắc.
             const v = await viewersOnce();
+            if (stopped) return;
             if (v && !v.isLive) {
               stopped = true;
               emit({ type: 'end', reason: 'Phiên live đã kết thúc' });
@@ -227,6 +230,8 @@ function createYouTubePublicConnector({ videoId, http = axios }) {
             throw new Error('Mã đọc tiếp hết hạn');
           }
           for (const c of parseChatActions(lc.actions)) emit(c);
+          // Nhận được phản hồi hợp lệ dù không có tin mới: kết nối vẫn hoạt động.
+          emit({ type: 'heartbeat' });
           const next = nextContinuation(lc.continuations);
           continuation = next?.continuation || null;
           if (reported) emit({ type: 'connected', info: null });

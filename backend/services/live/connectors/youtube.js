@@ -26,21 +26,21 @@ function youtubeMode() {
   return process.env.YOUTUBE_API_KEY ? 'api' : 'public';
 }
 
-function createYouTubeConnector({ target }) {
+function createYouTubeConnector({ target, http = axios }) {
   const key = process.env.YOUTUBE_API_KEY;
   const videoId = videoIdOf(target);
   if (youtubeMode() === 'public') {
     if (!videoId) {
       return { platform: 'youtube', target: null, async start() { throw new Error('Liên kết YouTube không hợp lệ'); }, stop() {} };
     }
-    return createYouTubePublicConnector({ videoId });
+    return createYouTubePublicConnector({ videoId, http });
   }
   let stopped = false;
   let timer = null;
   let viewerTimer = null;
 
   async function liveDetails() {
-    const r = await axios.get(`${API}/videos`, { params: { part: 'liveStreamingDetails,snippet', id: videoId, key }, timeout: 15000 });
+    const r = await http.get(`${API}/videos`, { params: { part: 'liveStreamingDetails,snippet', id: videoId, key }, timeout: 15000 });
     const v = r.data.items?.[0];
     if (!v) throw new Error('Không tìm thấy video');
     return v;
@@ -53,6 +53,7 @@ function createYouTubeConnector({ target }) {
       if (!key) throw new Error('Máy chủ chưa có YOUTUBE_API_KEY');
       if (!videoId) throw new Error('Liên kết YouTube không hợp lệ');
       const v = await liveDetails();
+      if (stopped) return;
       const chatId = v.liveStreamingDetails?.activeLiveChatId;
       if (!chatId) throw new Error('Video này không đang phát live hoặc đã tắt trò chuyện');
       emit({ type: 'connected', info: { title: v.snippet?.title || null } });
@@ -61,10 +62,12 @@ function createYouTubeConnector({ target }) {
       const poll = async () => {
         if (stopped) return;
         try {
-          const r = await axios.get(`${API}/liveChat/messages`, {
+          const r = await http.get(`${API}/liveChat/messages`, {
             params: { liveChatId: chatId, part: 'snippet,authorDetails', maxResults: 2000, pageToken, key },
             timeout: 15000
           });
+          if (stopped) return;
+          emit({ type: 'heartbeat' });
           pageToken = r.data.nextPageToken;
           for (const m of r.data.items || []) {
             const text = m.snippet?.displayMessage;
@@ -84,6 +87,7 @@ function createYouTubeConnector({ target }) {
           }
           timer = setTimeout(poll, Math.max(2000, Number(r.data.pollingIntervalMillis) || 5000));
         } catch (e) {
+          if (stopped) return;
           const reason = e.response?.data?.error?.errors?.[0]?.reason;
           if (reason === 'liveChatEnded') {
             stopped = true;
@@ -103,10 +107,11 @@ function createYouTubeConnector({ target }) {
         if (stopped) return;
         try {
           const d = await liveDetails();
+          if (stopped) return;
           const n = Number(d.liveStreamingDetails?.concurrentViewers);
           if (Number.isFinite(n)) emit({ type: 'viewers', count: n });
         } catch { /* bỏ qua một lần đọc lỗi */ }
-        viewerTimer = setTimeout(viewers, 60000);
+        if (!stopped) viewerTimer = setTimeout(viewers, 60000);
       };
       viewerTimer = setTimeout(viewers, 5000);
     },

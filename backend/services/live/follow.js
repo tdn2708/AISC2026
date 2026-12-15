@@ -9,7 +9,8 @@
  *
  * Chỉ ĐỌC dữ liệu công khai, như bộ kết nối TikTok. Hỏi trạng thái mỗi kênh tối đa một
  * lần mỗi nhịp; TikTok tạm chặn (DEVICE_BLOCKED, 429) thì kênh đó nghỉ 60 phút, lỗi
- * khác nghỉ 10 phút, để không làm lần chặn dài thêm. Kho mô phỏng không theo dõi.
+ * khác khi dò trạng thái nghỉ 10 phút. Lỗi mở kết nối thật liên tiếp nghỉ 10, 20, 40,
+ * tối đa 60 phút; chỉ kết nối thành công mới xóa chuỗi lỗi. Kho mô phỏng không theo dõi.
  * Render ngủ sau 15 phút không có request: cần ping ngoài (UptimeRobot) để vòng này chạy.
  * Tắt bằng LIVE_FOLLOW=0.
  */
@@ -21,6 +22,28 @@ const EVERY_MS = Math.max(2, Number(process.env.LIVE_FOLLOW_MIN) || 10) * 60 * 1
 const BLOCK_BACKOFF_MS = 60 * 60 * 1000;
 const ERROR_BACKOFF_MS = 10 * 60 * 1000;
 const ACTIVE = ['connecting', 'live', 'reconnecting'];
+
+/** Lỗi kết nối thật cũng phải cho kênh nghỉ, kể cả khi bước hỏi trạng thái vẫn thành công. */
+async function recordConnectionFailure(db, session, message, now = new Date()) {
+  if (!session.followId) return;
+  const follows = db.collection('live_follow');
+  const follow = await follows.findOne({ _id: session.followId });
+  if (!follow || String(follow.lastFailureSessionId) === String(session._id)) return;
+  const failureStreak = Math.min(7, (Number(follow.failureStreak) || 0) + 1);
+  const blocked = /DEVICE_BLOCKED|tạm chặn|giới hạn lượt|429|rate.?limit/i.test(message);
+  const wait = blocked ? BLOCK_BACKOFF_MS : Math.min(BLOCK_BACKOFF_MS, ERROR_BACKOFF_MS * 2 ** (failureStreak - 1));
+  await follows.updateOne({ _id: session.followId }, { $set: {
+    failureStreak, lastFailureSessionId: session._id,
+    lastError: String(message).slice(0, 200), backoffUntil: new Date(now.getTime() + wait)
+  } });
+}
+
+async function recordConnectionSuccess(db, session) {
+  if (!session.followId) return;
+  await db.collection('live_follow').updateOne({ _id: session.followId }, {
+    $set: { failureStreak: 0, lastError: null, backoffUntil: null, lastFailureSessionId: null }
+  });
+}
 
 function cleanTikTok(target) {
   const s = String(target || '').trim();
@@ -87,7 +110,7 @@ async function tick(workspaces, { isLive = isTikTokLive, now = new Date(), log =
         });
         continue;
       }
-      await db.collection('live_follow').updateOne({ _id: f._id }, { $set: { lastCheckAt: now, lastLive: live, lastError: null, backoffUntil: null } });
+      await db.collection('live_follow').updateOne({ _id: f._id }, { $set: { lastCheckAt: now, lastLive: live } });
       if (!live) continue;
       const session = sessionFor(f, now);
       await hub.ensureIndexes(db);
@@ -106,11 +129,18 @@ async function tick(workspaces, { isLive = isTikTokLive, now = new Date(), log =
 let timer = null;
 function startFollowing(workspaces) {
   if (String(process.env.LIVE_FOLLOW) === '0' || timer) return null;
-  const run = () => tick(workspaces).catch((e) => console.warn('[LIVE] Theo dõi kênh lỗi:', e.message));
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try { await tick(workspaces); }
+    catch (e) { console.warn('[LIVE] Theo dõi kênh lỗi:', e.message); }
+    finally { running = false; }
+  };
   setTimeout(run, 60 * 1000).unref?.();
   timer = setInterval(run, EVERY_MS);
   timer.unref?.();
   return timer;
 }
 
-module.exports = { tick, startFollowing, cleanTikTok, sessionFor, MAX_FOLLOWS, isTikTokLive };
+module.exports = { tick, startFollowing, cleanTikTok, sessionFor, MAX_FOLLOWS, isTikTokLive, recordConnectionFailure, recordConnectionSuccess };
