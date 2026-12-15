@@ -187,6 +187,8 @@ function publicSession(s, runtime) {
     target: s.target,
     status,
     error: runtime?.error || s.error || null,
+    errorCode: s.errorCode || null,
+    retryAt: s.retryAt || null,
     simulated: Boolean(s.simulated),
     // Khóa kho cho webhook bên ngoài: kho riêng của shop là 't_...' (services/tenants.js)
     wsKey: runtime?.workspace || null,
@@ -397,7 +399,7 @@ class Runtime {
         await this.reopen(1);
         return;
       }
-      await this.fail(e.message);
+      await this.fail(e.message, e);
     }
   }
 
@@ -419,15 +421,20 @@ class Runtime {
   /** Nhịp tim: ghi mốc còn hoạt động để biết phiên bị ngắt từ lúc nào (tối đa 30 giây một lần) */
   async touch() {
     const now = Date.now();
-    if (this.status !== 'live' || !this.segmentOpen || now - (this.lastTouchAt || 0) < 30000) return;
+    if (this.stopping || this.disposed || this.terminalError || !['connecting', 'live', 'reconnecting'].includes(this.status) || now - (this.lastTouchAt || 0) < 30000) return;
     this.lastTouchAt = now;
-    await this.db.collection('live_sessions').updateOne({ _id: this.session._id }, { $set: { lastActiveAt: new Date(now) } });
+    // Nhịp của tiến trình tách khỏi thời lượng thực sự phát live, để máy khác không mở trùng.
+    const set = { runtimeHeartbeatAt: new Date(now) };
+    if (this.status === 'live' && this.segmentOpen) set.lastActiveAt = new Date(now);
+    await this.db.collection('live_sessions').updateOne({ _id: this.session._id }, { $set: set });
   }
 
   async setStatus(status, extra = {}) {
     if (status !== this.status) this.statusSince = Date.now();
     this.status = status;
     if (Object.hasOwn(extra, 'error')) this.session.error = extra.error;
+    if (Object.hasOwn(extra, 'errorCode')) this.session.errorCode = extra.errorCode;
+    if (Object.hasOwn(extra, 'retryAt')) this.session.retryAt = extra.retryAt;
     const set = { status, ...extra };
     if (status === 'live' && !this.session.startedAt) {
       set.startedAt = new Date();
@@ -471,7 +478,7 @@ class Runtime {
       case 'connected':
         this.info = ev.info || null;
         this.error = null;
-        this.setStatus('live', { error: null }).then(() => {
+        this.setStatus('live', { error: null, errorCode: null, retryAt: null }).then(() => {
           if (!this.stopping && !this.disposed && !this.terminalError) {
             return require('./follow').recordConnectionSuccess(this.db, this.session);
           }
@@ -485,7 +492,7 @@ class Runtime {
         this.stop(ev.reason || 'Phiên live đã kết thúc').catch(() => {});
         break;
       case 'error':
-        this.fail(ev.message).catch((e) => console.warn('[LIVE] Ghi lỗi kết nối:', e.message));
+        this.fail(ev.message, ev).catch((e) => console.warn('[LIVE] Ghi lỗi kết nối:', e.message));
         break;
       default:
     }
@@ -538,7 +545,7 @@ class Runtime {
         return;
       }
       if (attempt + 1 >= REOPEN_WAITS_MS.length || BLOCKED_RE.test(e.message || '')) {
-        await this.fail(e.message);
+        await this.fail(e.message, e);
         return;
       }
       this.error = `${e.message}. Đang thử nối lại`;
@@ -563,14 +570,14 @@ class Runtime {
   }
 
   /** Đóng phiên lỗi dứt điểm, ghi nốt bình luận và cho kênh tự theo dõi nghỉ trước lần mở tiếp. */
-  async fail(message) {
+  async fail(message, details = {}) {
     if (this.terminalError || this.stopping || this.disposed) return;
     this.terminalError = true;
     this.error = message;
     try { this.connector?.stop(); } catch { /* đã đóng */ }
     try {
-      await this.setStatus('error', { error: message });
-      await require('./follow').recordConnectionFailure(this.db, this.session, message);
+      await this.setStatus('error', { error: message, errorCode: details.code || null, retryAt: details.retryAt || null });
+      await require('./follow').recordConnectionFailure(this.db, this.session, message, new Date(), details.retryAt);
     } finally {
       await this.flush().catch(() => {});
       this.dispose();

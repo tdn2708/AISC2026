@@ -22,9 +22,26 @@ const EVERY_MS = Math.max(2, Number(process.env.LIVE_FOLLOW_MIN) || 10) * 60 * 1
 const BLOCK_BACKOFF_MS = 60 * 60 * 1000;
 const ERROR_BACKOFF_MS = 10 * 60 * 1000;
 const ACTIVE = ['connecting', 'live', 'reconnecting'];
+const RUNTIME_FRESH_MS = 90000;
+
+/** Đặt lịch trong MongoDB để các tiến trình cùng kho chỉ nhận được một lượt dò. */
+async function claimCheck(db, id, now) {
+  return db.collection('live_follow').findOneAndUpdate({
+    _id: id, enabled: true,
+    $and: [
+      { $or: [{ backoffUntil: null }, { backoffUntil: { $lte: now } }] },
+      { $or: [{ nextCheckAt: null }, { nextCheckAt: { $lte: now } }] }
+    ]
+  }, { $set: { nextCheckAt: new Date(now.getTime() + EVERY_MS) } }, { returnDocument: 'after' });
+}
+
+function activeElsewhere(session, now) {
+  const last = new Date(session.runtimeHeartbeatAt || session.lastActiveAt || session.createdAt || 0).getTime();
+  return Number.isFinite(last) && now.getTime() - last < RUNTIME_FRESH_MS;
+}
 
 /** Lỗi kết nối thật cũng phải cho kênh nghỉ, kể cả khi bước hỏi trạng thái vẫn thành công. */
-async function recordConnectionFailure(db, session, message, now = new Date()) {
+async function recordConnectionFailure(db, session, message, now = new Date(), retryAt = null) {
   if (!session.followId) return;
   const follows = db.collection('live_follow');
   const follow = await follows.findOne({ _id: session.followId });
@@ -32,9 +49,11 @@ async function recordConnectionFailure(db, session, message, now = new Date()) {
   const failureStreak = Math.min(7, (Number(follow.failureStreak) || 0) + 1);
   const blocked = /DEVICE_BLOCKED|tạm chặn|giới hạn lượt|429|rate.?limit/i.test(message);
   const wait = blocked ? BLOCK_BACKOFF_MS : Math.min(BLOCK_BACKOFF_MS, ERROR_BACKOFF_MS * 2 ** (failureStreak - 1));
+  const provided = retryAt ? new Date(retryAt).getTime() : NaN;
+  const deadline = blocked && Number.isFinite(provided) && provided > now.getTime() ? provided : now.getTime() + wait;
   await follows.updateOne({ _id: session.followId }, { $set: {
     failureStreak, lastFailureSessionId: session._id,
-    lastError: String(message).slice(0, 200), backoffUntil: new Date(now.getTime() + wait)
+    lastError: String(message).slice(0, 200), backoffUntil: new Date(deadline)
   } });
 }
 
@@ -95,11 +114,15 @@ async function tick(workspaces, { isLive = isTikTokLive, now = new Date(), log =
     try {
       follows = await db.collection('live_follow').find({ enabled: true }).limit(MAX_FOLLOWS).toArray();
     } catch { continue; }
-    for (const f of follows) {
-      if (f.backoffUntil && new Date(f.backoffUntil) > now) continue;
+    for (const candidate of follows) {
+      if (candidate.backoffUntil && new Date(candidate.backoffUntil) > now) continue;
+      const f = await claimCheck(db, candidate._id, now);
+      if (!f) continue;
       const running = await db.collection('live_sessions')
-        .find({ platform: 'tiktok', target: f.target, status: { $in: ACTIVE } }, { projection: { _id: 1 } }).toArray();
-      if (running.some((s) => hub.runtimeFor(s._id, key))) continue;
+        .find({ platform: 'tiktok', target: f.target, status: { $in: ACTIVE } }, {
+          projection: { _id: 1, runtimeHeartbeatAt: 1, lastActiveAt: 1, createdAt: 1 }
+        }).toArray();
+      if (running.some((s) => hub.runtimeFor(s._id, key) || activeElsewhere(s, now))) continue;
       let live = false;
       try {
         live = await isLive(f.target);
@@ -143,4 +166,4 @@ function startFollowing(workspaces) {
   return timer;
 }
 
-module.exports = { tick, startFollowing, cleanTikTok, sessionFor, MAX_FOLLOWS, isTikTokLive, recordConnectionFailure, recordConnectionSuccess };
+module.exports = { tick, startFollowing, cleanTikTok, sessionFor, MAX_FOLLOWS, isTikTokLive, recordConnectionFailure, recordConnectionSuccess, claimCheck };

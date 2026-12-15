@@ -1,11 +1,25 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
-const { createTikTokConnector } = require('../services/live/connectors/tiktok');
+const { createTikTokConnector, connectionError } = require('../services/live/connectors/tiktok');
 const { Runtime } = require('../services/live/hub');
 const follow = require('../services/live/follow');
 
 const turn = () => new Promise((resolve) => setImmediate(resolve));
+
+test('Sức khỏe máy chủ: trả mã commit triển khai để xác nhận bản online', () => {
+  const health = require('../services/process_health');
+  const before = process.env.RENDER_GIT_COMMIT;
+  try {
+    process.env.RENDER_GIT_COMMIT = '0123456789abcdef0123456789abcdef01234567';
+    assert.equal(health.snapshot().revision, '0123456');
+    process.env.RENDER_GIT_COMMIT = 'not-a-commit';
+    assert.equal(health.snapshot().revision, null);
+  } finally {
+    if (before === undefined) delete process.env.RENDER_GIT_COMMIT;
+    else process.env.RENDER_GIT_COMMIT = before;
+  }
+});
 function deferred() {
   let resolve, reject;
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
@@ -142,21 +156,38 @@ for (const [error, type] of [['UserOffline', 'end'], ['SignAPIError DEVICE_BLOCK
   });
 }
 
+function matches(doc, query) {
+  return Object.entries(query).every(([key, value]) => {
+    if (key === '$and') return value.every((part) => matches(doc, part));
+    if (key === '$or') return value.some((part) => matches(doc, part));
+    if (value === null) return doc[key] == null;
+    if (value?.$in) return value.$in.includes(doc[key]);
+    if (value?.$lte) return doc[key] != null && doc[key] <= value.$lte;
+    return doc[key] === value;
+  });
+}
+
 function fakeDb() {
-  const writes = [], saved = [], followed = { _id: 'f1', enabled: true, target: 'shop' };
+  const writes = [], saved = [], sessions = [], followed = { _id: 'f1', enabled: true, target: 'shop' };
   const cursor = { sort() { return this; }, batchSize() { return this; }, limit() { return this; }, async toArray() { return []; } };
   return {
-    writes, saved, followed,
+    writes, saved, sessions, followed,
     collection(name) {
       if (name === 'live_follow') return {
         findOne: async () => ({ ...followed }),
         find: () => ({ limit: () => ({ toArray: async () => [{ ...followed }] }) }),
+        findOneAndUpdate: async (query, update) => {
+          if (!matches(followed, query)) return null;
+          Object.assign(followed, update.$set); return { ...followed };
+        },
         updateOne: async (_, update) => { Object.assign(followed, update.$set); }
       };
       return {
+        createIndex: async () => {},
         updateOne: async (_, update) => { writes.push(update.$set); },
+        insertOne: async (doc) => { const _id = `session-${sessions.length}`; sessions.push({ ...doc, _id }); return { insertedId: _id }; },
         insertMany: async (docs) => { saved.push(...docs); },
-        find: () => cursor
+        find: (query) => name === 'live_sessions' ? { toArray: async () => sessions.filter((s) => matches(s, query)) } : cursor
       };
     }
   };
@@ -259,6 +290,88 @@ test('Theo dõi: thời gian nghỉ ngăn dò kênh; dò thành công không xó
   await follow.tick({ real: db }, { now: new Date(+now + 11 * 60000), isLive });
   assert.equal(probes, 1); assert.equal(db.followed.lastError, 'sign error');
   assert.equal(db.followed.failureStreak, 1);
+});
+
+test('Theo dõi: hai lịch chạy đồng thời chỉ một lịch được dò kênh và mở phiên', async (t) => {
+  const hub = require('../services/live/hub');
+  const original = hub.startSession; let opened = 0, probes = 0;
+  hub.startSession = async () => { opened += 1; return {}; };
+  t.after(() => { hub.startSession = original; });
+  const db = fakeDb(), now = new Date();
+  const run = () => follow.tick({ real: db }, { now, isLive: async () => { probes += 1; await turn(); return true; }, log() {} });
+  const results = await Promise.all([run(), run()]);
+  assert.equal(probes, 1); assert.equal(opened, 1); assert.equal(db.sessions.length, 1);
+  assert.equal(results.flat().length, 1);
+});
+
+test('Theo dõi: máy khác còn heartbeat khi đang nối lại thì không mở phiên mới', async () => {
+  const db = fakeDb(), now = new Date();
+  db.sessions.push({ _id: 'elsewhere', platform: 'tiktok', target: 'shop', status: 'reconnecting',
+    createdAt: new Date(+now - 3600000), lastActiveAt: new Date(+now - 600000), runtimeHeartbeatAt: new Date(+now - 20000) });
+  let probes = 0;
+  await follow.tick({ real: db }, { now, isLive: async () => { probes += 1; return true; } });
+  assert.equal(probes, 0);
+});
+
+test('Theo dõi: lịch giữ chỗ hết hạn cho máy khác tiếp quản nhưng vẫn tôn trọng thời gian nghỉ', async () => {
+  const db = fakeDb(), now = new Date();
+  assert.ok(await follow.claimCheck(db, 'f1', now));
+  assert.equal(await follow.claimCheck(db, 'f1', new Date(+now + 1000)), null);
+  const next = new Date(+db.followed.nextCheckAt + 1);
+  assert.ok(await follow.claimCheck(db, 'f1', next));
+  db.followed.backoffUntil = new Date(+next + 3600000);
+  assert.equal(await follow.claimCheck(db, 'f1', new Date(+db.followed.nextCheckAt + 1)), null);
+  db.followed.backoffUntil = null; db.followed.enabled = false;
+  assert.equal(await follow.claimCheck(db, 'f1', new Date(+next + 7200000)), null);
+});
+
+test('Runtime: heartbeat khi nối lại không cộng thời gian chờ thành thời lượng live', async (t) => {
+  const db = fakeDb(), r = runtime(t, db);
+  r.status = 'reconnecting'; r.lastTouchAt = 0;
+  await r.touch();
+  assert.ok(db.writes.at(-1).runtimeHeartbeatAt instanceof Date);
+  assert.equal(Object.hasOwn(db.writes.at(-1), 'lastActiveAt'), false);
+});
+
+test('TikTok: giữ Retry-After và giờ reset của lỗi hạn mức thật từ thư viện', async () => {
+  const lib = await import('tiktok-live-connector');
+  const now = Date.now();
+  const reset = Math.ceil(now / 1000) + 7200;
+  const original = new lib.SignatureRateLimitError('', 'Retry after %s ms', {
+    headers: { 'retry-after': '7200', 'x-ratelimit-reset': String(reset) }
+  });
+  const error = connectionError(original, now);
+  assert.equal(error.code, 'TIKTOK_RATE_LIMIT');
+  assert.equal(+error.retryAt, reset * 1000);
+  assert.match(error.message, /theo dịch vụ/);
+  assert.doesNotMatch(error.message, /ít phút/);
+});
+
+test('TikTok: không có thời điểm reset thì nói rõ thời gian nghỉ là do app chọn', () => {
+  const now = Date.now(), error = connectionError(new Error('Sign Error 429'), now);
+  assert.equal(+error.retryAt, now + 3600000);
+  assert.match(error.message, /Dịch vụ chưa báo/);
+});
+
+test('TikTok: lỗi lúc mở giữ metadata hạn mức tới Runtime và thời gian nghỉ của kênh', async (t) => {
+  const original = Object.assign(new Error('429 Rate Limited'), { retryAfter: 7200000 });
+  const h = tikTokHarness([async () => { throw original; }]);
+  const db = fakeDb(), r = runtime(t, db, { followId: 'f1' });
+  r.connectorFor = () => h.connector;
+  await r.start();
+  assert.equal(r.status, 'error');
+  assert.equal(r.session.errorCode, 'TIKTOK_RATE_LIMIT');
+  assert.ok(+r.session.retryAt - Date.now() > 7190000);
+  assert.equal(+db.followed.backoffUntil, +r.session.retryAt);
+});
+
+test('TikTok: lỗi hạn mức lúc nối lại vẫn giữ metadata trong sự kiện error', async (t) => {
+  const h = tikTokHarness([null, async () => { throw Object.assign(new Error('429'), { retryAfter: 7200000 }); }]);
+  t.after(() => h.connector.stop());
+  await h.start(); h.connections[0].emit('disconnected'); await h.retry();
+  assert.equal(h.events.at(-1).code, 'TIKTOK_RATE_LIMIT');
+  assert.ok(+h.events.at(-1).retryAt - Date.now() > 7190000);
+  assert.equal(h.timers.size, 0);
 });
 
 test('YouTube public: phản hồi chat rỗng vẫn phát heartbeat', async (t) => {

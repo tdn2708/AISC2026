@@ -115,8 +115,10 @@ function createTikTokConnector({ target }, { loadLibrary = () => import('tiktok-
     if (Number.isFinite(startViewers) && startViewers > 0) emit({ type: 'viewers', count: startViewers });
   }
 
-  function scheduleReconnect(emit, why) {
+  function scheduleReconnect(emit, failure) {
     if (stopped || timer !== null) return;
+    const why = typeof failure === 'string' ? failure : failure.message;
+    const details = typeof failure === 'string' ? {} : { code: failure.code, retryAt: failure.retryAt };
     // Chỉ xóa số lần lỗi sau một phút hoạt động ổn định, tránh vòng nối/ngắt vô hạn.
     if (connectedAt !== null && now() - connectedAt >= 60000) retries = 0;
     connectedAt = null;
@@ -126,11 +128,11 @@ function createTikTokConnector({ target }, { loadLibrary = () => import('tiktok-
       return;
     }
     if (/tạm chặn|giới hạn lượt/i.test(why)) {
-      finish(emit, { type: 'error', message: why });
+      finish(emit, { type: 'error', message: why, ...details });
       return;
     }
     if (retries >= MAX_RETRIES) {
-      finish(emit, { type: 'error', message: `${why}. Đã thử nối lại ${MAX_RETRIES} lần không được.` });
+      finish(emit, { type: 'error', message: `${why}. Đã thử nối lại ${MAX_RETRIES} lần không được.`, ...details });
       return;
     }
     retries += 1;
@@ -139,7 +141,7 @@ function createTikTokConnector({ target }, { loadLibrary = () => import('tiktok-
     timer = schedule(() => {
       timer = null;
       if (stopped) return;
-      open(emit).catch((e) => scheduleReconnect(emit, explain(e)));
+      open(emit).catch((e) => scheduleReconnect(emit, connectionError(e)));
     }, wait);
   }
 
@@ -153,7 +155,7 @@ function createTikTokConnector({ target }, { loadLibrary = () => import('tiktok-
       } catch (e) {
         if (stopped) return;
         closeConnection();
-        throw new Error(explain(e));
+        throw connectionError(e);
       }
     },
     stop() {
@@ -165,13 +167,30 @@ function createTikTokConnector({ target }, { loadLibrary = () => import('tiktok-
   };
 }
 
+/** Giữ thời điểm mở lại hạn mức từ thư viện, không làm mất khi dịch lỗi sang tiếng Việt. */
+function connectionError(original, now = Date.now()) {
+  const error = new Error(explain(original));
+  if (/giới hạn lượt/i.test(error.message)) {
+    error.code = 'TIKTOK_RATE_LIMIT';
+    const candidates = [Number(original?.resetTime), now + Number(original?.retryAfter)]
+      .filter((value) => Number.isFinite(value) && value > now && value < 8640000000000000);
+    const known = candidates.length > 0;
+    error.retryAt = new Date(known ? Math.max(...candidates) : now + 3600000);
+    const when = error.retryAt.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+    error.message = known
+      ? `Máy chủ ký TikTok đang giới hạn lượt kết nối. Thời điểm thử lại theo dịch vụ: ${when} (giờ Việt Nam).`
+      : `Máy chủ ký TikTok đang giới hạn lượt kết nối. Dịch vụ chưa báo lúc mở lại hạn mức; hệ thống tạm nghỉ đến ${when} (giờ Việt Nam).`;
+  }
+  return error;
+}
+
 /** Lỗi thư viện ra tiếng Việt cho người dùng */
 function explain(e) {
   const name = e?.constructor?.name || e?.name || '';
   const msg = String(e?.message || e || '');
   if (/UserOffline|offline|isn't online|not.*live/i.test(name + msg)) return 'Tài khoản này đang không phát live';
   if (/DEVICE_BLOCKED/i.test(msg)) return 'TikTok đang tạm chặn máy chủ này vì kết nối quá nhiều lần; đợi 15-30 phút hoặc đặt TIKTOK_SIGN_API_KEY';
-  if (/rate.?limit|429/i.test(msg)) return 'Máy chủ ký của TikTok đang giới hạn lượt; đặt TIKTOK_SIGN_API_KEY hoặc thử lại sau ít phút';
+  if (/rate.?limit|429/i.test(name + msg)) return 'Máy chủ ký TikTok đang giới hạn lượt kết nối';
   // Máy chủ ký (Euler Stream) lỗi phía họ: tạm thời, hub sẽ tự thử lại
   if (/Sign Error|sign server|SignAPIError/i.test(name + msg)) {
     const code = msg.match(/status (\d{3})/)?.[1];
@@ -181,4 +200,4 @@ function explain(e) {
   return `Không kết nối được TikTok: ${msg.slice(0, 160)}`;
 }
 
-module.exports = { createTikTokConnector, cleanTarget };
+module.exports = { createTikTokConnector, cleanTarget, connectionError };

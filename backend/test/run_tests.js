@@ -4464,14 +4464,22 @@ test('Chỉ dùng kho thật: giữ cách ly shop và từ chối lệnh ghi t�
 testAsync('Theo dõi kênh: kênh lên live thì tự mở phiên một lần; đang có phiên thì thôi; bị chặn thì nghỉ; kho mô phỏng bỏ qua', async () => {
   const follow = require('../services/live/follow');
   const hub = require('../services/live/hub');
+  const match = (d, q) => Object.entries(q || {}).every(([k, v]) => {
+    if (k === '$and') return v.every((part) => match(d, part));
+    if (k === '$or') return v.some((part) => match(d, part));
+    if (v === null) return d[k] == null;
+    if (v?.$in) return v.$in.includes(d[k]);
+    if (v?.$lte) return d[k] != null && d[k] <= v.$lte;
+    return d[k] === v;
+  });
   const mkCol = (docs) => ({
     docs,
     find(q) {
-      const match = (d) => Object.entries(q || {}).every(([k, v]) => (v && typeof v === 'object' && v.$in ? v.$in.includes(d[k]) : d[k] === v));
-      const out = docs.filter(match);
+      const out = docs.filter((d) => match(d, q));
       return { limit: () => ({ toArray: async () => out }), toArray: async () => out };
     },
     async updateOne(q, u) { const d = docs.find((x) => String(x._id) === String(q._id)); if (d) Object.assign(d, u.$set || {}); return {}; },
+    async findOneAndUpdate(q, u) { const d = docs.find((x) => match(x, q)); if (!d) return null; Object.assign(d, u.$set || {}); return { ...d }; },
     async insertOne(d) { const id = 'sess' + (docs.length + 1); docs.push({ ...d, _id: id }); return { insertedId: id }; },
     async createIndex() { return {}; }
   });

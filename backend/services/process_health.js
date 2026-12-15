@@ -34,6 +34,8 @@ function loopDelay({ reset = false } = {}) {
 function snapshot({ reset = false } = {}) {
   const m = process.memoryUsage();
   return {
+    // Mã commit công khai giúp xác nhận backend đã nhận bản sửa sau khi triển khai.
+    revision: /^[a-f0-9]{40}$/i.test(process.env.RENDER_GIT_COMMIT || '') ? process.env.RENDER_GIT_COMMIT.slice(0, 7) : null,
     rssMb: Math.round(m.rss / 1048576),
     heapMb: Math.round(m.heapUsed / 1048576),
     // Heap V8 đã xin của hệ điều hành (gồm chỗ trống chưa trả) và bộ nhớ ngoài heap (Buffer)
