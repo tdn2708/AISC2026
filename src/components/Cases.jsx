@@ -2,12 +2,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
-import { ArrowLeft, Copy, Check, Download, Save } from 'lucide-react';
+import { ArrowLeft, Copy, Check, Download, Save, FolderOpen } from 'lucide-react';
 import { PageHeader, GlassPanel, EmptyState, Button, Badge, Stat, Skeleton, Toast, ChartTooltip, Checkbox, TextField, fieldClass } from './ui';
 import ReplyDraft from './feedback/ReplyDraft';
 import { fmtInt, fmtPct, fmtDate, spanWords } from '../lib/format';
 import { AXIS_TICK } from '../lib/tokens';
 import { PageEnter } from './motion';
+import CaseOpportunities from './cases/CaseOpportunities';
 
 /**
  * HỒ SƠ XỬ LÝ MỘT ĐIỂM ĐAU (/cases?key=...) và danh sách hồ sơ (/cases)
@@ -99,16 +100,31 @@ const CaseList = () => {
   }, []);
   return (
     <PageEnter className="cx">
-      <PageHeader title="Hồ sơ xử lý" subtitle="Điểm đau shop đang xử lý và kết quả sau 7 ngày." />
+      <PageHeader title="Hồ sơ xử lý" subtitle="Từ phản hồi của khách đến công việc có người phụ trách và kết quả để theo dõi." />
       {error ? <GlassPanel><EmptyState variant="error" title="Không tải được" description={error} /></GlassPanel>
         : !list ? <Skeleton as="div" className="h-[320px] rounded-surf bg-surface/50" />
           : list.length === 0 ? (
-            <GlassPanel>
-              <EmptyState
-                title="Chưa có hồ sơ nào"
-                description="Mở trang Phân tích nguyên nhân, tab Điểm đau cụ thể, chọn một điểm đau rồi bấm Xử lý."
-                action={<Button as={Link} to="/analytics?tab=pain">Xem điểm đau</Button>}
-              />
+            <GlassPanel tone="strong" className="p-5 sm:p-6">
+              <div className="flex max-w-3xl items-start gap-3">
+                <FolderOpen size={25} className="mt-0.5 shrink-0 text-accent-hi" aria-hidden="true" />
+                <div>
+                  <h2 className="text-heading font-semibold text-ink-hi">Bắt đầu từ một vấn đề khách đang gặp</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-mid">Shop chưa lưu hồ sơ xử lý nào. Các gợi ý bên dưới giúp bạn xem bằng chứng và chuẩn bị kế hoạch trước khi giao việc.</p>
+                </div>
+              </div>
+              <ol className="mt-6 grid list-none gap-4 border-t border-line-soft pt-5 sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                  ['Khoanh vùng', 'Đọc câu gốc, sản phẩm và phạm vi khách bị ảnh hưởng.'],
+                  ['Phân công', 'Chọn việc cần làm, người phụ trách và hạn chót.'],
+                  ['Chuẩn bị xử lý', 'Xem nội dung trả lời và tài liệu gửi đối tác.'],
+                  ['Theo dõi kết quả', 'Lưu tiến độ và xem đối chiếu sau 7 ngày khi đủ dữ liệu.']
+                ].map(([title, description], i) => (
+                  <li key={title} className="flex items-start gap-2.5">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-ctrl bg-accent-dim text-xs font-semibold tabular-nums text-accent-hi">{i + 1}</span>
+                    <div><p className="text-sm font-semibold text-ink-hi">{title}</p><p className="mt-1 text-xs leading-relaxed text-ink-mid">{description}</p></div>
+                  </li>
+                ))}
+              </ol>
             </GlassPanel>
           ) : (
             <GlassPanel tone="strong" className="p-5">
@@ -132,6 +148,7 @@ const CaseList = () => {
               </ul>
             </GlassPanel>
           )}
+      {!error && list && <CaseOpportunities cases={list} />}
     </PageEnter>
   );
 };

@@ -1,6 +1,6 @@
 import ExecutionForm from './ExecutionForm';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { Check, CircleSlash, Clock, Siren, TriangleAlert, CircleAlert, Info, Hourglass, CircleCheck, FileSearch, RotateCcw, MessageSquareText, ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 import { askAssistant } from '../lib/assistant';
@@ -11,6 +11,7 @@ import {
 import { Evidence, ConfidenceMeter, DismissModal, Fold } from './alerts/AlertParts';
 import { Pulse, PageEnter, MOTION, EASE, prefersReducedMotion } from './motion';
 import { useDecisions } from '../hooks/useDecisions';
+import CaseOpportunities from './cases/CaseOpportunities';
 import { alertTitle, alertInWords, upFirst, fmtInt, fmtPct, fmtDateTime, SEVERITY, SEVERITY_ORDER } from '../lib/format';
 
 /**
@@ -520,12 +521,18 @@ const RiskCenter = () => {
               <Skeleton as="div" className="h-[520px] rounded-surf bg-raised" />
             </div>
           ) : visible.length === 0 ? (
-            <GlassPanel>
-              <EmptyState
-                variant="calm"
-                title={statusFilter === 'open' ? 'Không còn cảnh báo nào chờ quyết định' : 'Không có cảnh báo khớp bộ lọc'}
-                description="Không có cảnh báo nào trong phạm vi này."
-              />
+            <GlassPanel tone="strong" className="flex flex-wrap items-start justify-between gap-5 p-5 sm:p-6">
+              <div className="flex max-w-3xl items-start gap-3">
+                <CircleCheck size={24} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
+                <div>
+                  <h2 className="text-heading font-semibold text-ink-hi">{sorted.length === 0 ? 'Chưa phát hiện biến động cần cảnh báo' : statusFilter === 'open' && severity === 'all' ? 'Không còn cảnh báo chờ quyết định' : 'Không có cảnh báo khớp bộ lọc'}</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-mid">{sorted.length === 0
+                    ? 'Các phép kiểm tra hiện tại chưa phát hiện bất thường đủ điều kiện cảnh báo. Bạn vẫn có thể xem những vấn đề khách nhắc lại ở bên dưới để chủ động xử lý.'
+                    : 'Bạn có thể xem lại toàn bộ danh sách hoặc mở nhật ký để kiểm tra các quyết định đã ghi nhận.'}</p>
+                </div>
+              </div>
+              {sorted.length > 0 ? <Button variant="secondary" onClick={() => { setSeverity('all'); setStatusFilter('all'); }}>Xem mọi cảnh báo</Button>
+                : <Button as={Link} to="/risk?tab=log" variant="secondary">Nhật ký quyết định</Button>}
             </GlassPanel>
           ) : (
             <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -553,6 +560,7 @@ const RiskCenter = () => {
               )}
             </div>
           )}
+          {!error && !loading && <CaseOpportunities mode="watch" />}
         </>
       )}
 
