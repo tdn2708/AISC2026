@@ -1,17 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
-import { ArrowLeft, Copy, Check, Download, Save, FolderOpen } from 'lucide-react';
+import { ArrowLeft, Copy, Check, Download, Save } from 'lucide-react';
 import { PageHeader, GlassPanel, EmptyState, Button, Badge, Stat, Skeleton, Toast, ChartTooltip, Checkbox, TextField, fieldClass } from './ui';
 import ReplyDraft from './feedback/ReplyDraft';
 import { fmtInt, fmtPct, fmtDate, spanWords } from '../lib/format';
 import { AXIS_TICK } from '../lib/tokens';
 import { PageEnter } from './motion';
-import CaseOpportunities from './cases/CaseOpportunities';
 
 /**
- * HỒ SƠ XỬ LÝ MỘT ĐIỂM ĐAU (/cases?key=...) và danh sách hồ sơ (/cases)
+ * CHI TIẾT XỬ LÝ MỘT ĐIỂM ĐAU (/cases?key=...), mở từ Cảnh báo hoặc Phân tích.
+ * Đường dẫn danh sách cũ /cases chuyển về /risk để không lặp nội dung.
  * ------------------------------------------------------------------
  * Bốn bước, dựng từ dữ liệu (backend services/case_file.js):
  *   1 Khoanh vùng  2 Ai làm  3 Đồ làm sẵn  4 Theo dõi.
@@ -89,73 +89,6 @@ const effectWords = (e) => {
   return `Tỉ lệ câu nhắc chuyện này ${dir}: ${fmtPct(e.before.rate, 1)} trước, ${fmtPct(e.after.rate, 1)} sau.`;
 };
 
-// ------------------------------------------------------------------
-// Danh sách hồ sơ
-// ------------------------------------------------------------------
-const CaseList = () => {
-  const [list, setList] = useState(null);
-  const [error, setError] = useState(null);
-  useEffect(() => {
-    axios.get('/cases').then((r) => setList(r.data.cases)).catch(() => setError('Không tải được danh sách hồ sơ.'));
-  }, []);
-  return (
-    <PageEnter className="cx">
-      <PageHeader title="Hồ sơ xử lý" subtitle="Từ phản hồi của khách đến công việc có người phụ trách và kết quả để theo dõi." />
-      {error ? <GlassPanel><EmptyState variant="error" title="Không tải được" description={error} /></GlassPanel>
-        : !list ? <Skeleton as="div" className="h-[320px] rounded-surf bg-surface/50" />
-          : list.length === 0 ? (
-            <GlassPanel tone="strong" className="p-5 sm:p-6">
-              <div className="flex max-w-3xl items-start gap-3">
-                <FolderOpen size={25} className="mt-0.5 shrink-0 text-accent-hi" aria-hidden="true" />
-                <div>
-                  <h2 className="text-heading font-semibold text-ink-hi">Bắt đầu từ một vấn đề khách đang gặp</h2>
-                  <p className="mt-2 text-sm leading-relaxed text-ink-mid">Shop chưa lưu hồ sơ xử lý nào. Các gợi ý bên dưới giúp bạn xem bằng chứng và chuẩn bị kế hoạch trước khi giao việc.</p>
-                </div>
-              </div>
-              <ol className="mt-6 grid list-none gap-4 border-t border-line-soft pt-5 sm:grid-cols-2 xl:grid-cols-4">
-                {[
-                  ['Khoanh vùng', 'Đọc câu gốc, sản phẩm và phạm vi khách bị ảnh hưởng.'],
-                  ['Phân công', 'Chọn việc cần làm, người phụ trách và hạn chót.'],
-                  ['Chuẩn bị xử lý', 'Xem nội dung trả lời và tài liệu gửi đối tác.'],
-                  ['Theo dõi kết quả', 'Lưu tiến độ và xem đối chiếu sau 7 ngày khi đủ dữ liệu.']
-                ].map(([title, description], i) => (
-                  <li key={title} className="flex items-start gap-2.5">
-                    <span className="grid size-6 shrink-0 place-items-center rounded-ctrl bg-accent-dim text-xs font-semibold tabular-nums text-accent-hi">{i + 1}</span>
-                    <div><p className="text-sm font-semibold text-ink-hi">{title}</p><p className="mt-1 text-xs leading-relaxed text-ink-mid">{description}</p></div>
-                  </li>
-                ))}
-              </ol>
-            </GlassPanel>
-          ) : (
-            <GlassPanel tone="strong" className="p-5">
-              <ul className="flex list-none flex-col divide-y divide-line-soft">
-                {list.map((c) => {
-                  const done = c.tasks.filter((t) => t.done).length;
-                  return (
-                    <li key={c._id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 py-4">
-                      <div className="min-w-0 flex-[1_1_18rem]">
-                        <p className="text-base font-semibold text-ink-hi">"{c.phrase}"</p>
-                        <p className="mt-0.5 text-sm text-ink-mid">{c.groupLabel}, {fmtInt(c.snapshot.customers)} khách lúc mở, mở ngày {fmtDate(c.openedAt)}</p>
-                        <p className="mt-1 text-xs text-ink-lo">{effectWords(c.effect)}</p>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <Badge tone={c.status === 'closed' ? 'ok' : 'accent'}>{c.status === 'closed' ? 'Đã đóng' : `Xong ${fmtInt(done)}/${fmtInt(c.tasks.length)} việc`}</Badge>
-                        <Button size="sm" variant="secondary" as={Link} to={`/cases?key=${encodeURIComponent(c.key)}`}>Mở</Button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </GlassPanel>
-          )}
-      {!error && list && <CaseOpportunities cases={list} />}
-    </PageEnter>
-  );
-};
-
-// ------------------------------------------------------------------
-// Một hồ sơ
-// ------------------------------------------------------------------
 const CaseFile = ({ caseKey, filterQuery }) => {
   const navigate = useNavigate();
   const [file, setFile] = useState(null);
@@ -223,7 +156,7 @@ const CaseFile = ({ caseKey, filterQuery }) => {
       setSaved(null);
       flash('Đã đóng hồ sơ');
       setTasks(data.tasks);
-      navigate('/cases');
+      navigate('/risk');
     } catch {
       flash('Chưa đóng được. Thử lại sau ít phút.', 'crit');
     } finally {
@@ -250,8 +183,8 @@ const CaseFile = ({ caseKey, filterQuery }) => {
 
   return (
     <PageEnter className="cx">
-      <Link to="/analytics?tab=pain" className="mb-3 inline-flex min-h-8 items-center gap-1 text-sm text-ink-mid hover:text-accent-hi">
-        <ArrowLeft size={14} aria-hidden="true" /> Điểm đau cụ thể
+      <Link to="/risk" className="mb-3 inline-flex min-h-8 items-center gap-1 text-sm text-ink-mid hover:text-accent-hi">
+        <ArrowLeft size={14} aria-hidden="true" /> Cảnh báo
       </Link>
       <PageHeader
         title={`"${file.phrase}"`}
@@ -420,7 +353,7 @@ const CaseFile = ({ caseKey, filterQuery }) => {
           <div className="mt-4 flex flex-wrap gap-3">
             <Button icon={Save} loading={busy} onClick={save}>{saved ? 'Lưu tiến độ' : 'Mở hồ sơ xử lý'}</Button>
             {saved && <Button variant="secondary" disabled={busy} onClick={close}>Đóng hồ sơ</Button>}
-            <Button variant="ghost" as={Link} to="/cases">Mọi hồ sơ</Button>
+            <Button variant="ghost" as={Link} to="/risk">Về Cảnh báo</Button>
           </div>
         </Step>
       </div>
@@ -435,7 +368,7 @@ const Cases = () => {
   const rest = new URLSearchParams(params);
   rest.delete('key');
   const filterQuery = rest.toString() ? `&${rest.toString()}` : '';
-  return key ? <CaseFile key={key} caseKey={key} filterQuery={filterQuery} /> : <CaseList />;
+  return key ? <CaseFile key={key} caseKey={key} filterQuery={filterQuery} /> : <Navigate to="/risk" replace />;
 };
 
 export default Cases;

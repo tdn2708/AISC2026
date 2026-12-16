@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, ChartColumnBig, Siren, MessagesSquare, ScanSearch, ShieldCheck, FlaskConical,
-  DatabaseZap, FileText, Settings, Palette, Radio, FolderKanban, ConciergeBell, ServerCog, Gem
+  DatabaseZap, FileText, Settings, Palette, Radio, ConciergeBell, ServerCog, Gem
 } from 'lucide-react';
 
 /**
@@ -25,8 +25,6 @@ export const NAV = [
       { to: '/butler', label: 'Quản gia', icon: ConciergeBell },
       { to: '/feedbacks', label: 'Phản hồi', icon: MessagesSquare },
       { to: '/risk', label: 'Cảnh báo', icon: Siren, badge: 'alerts' },
-      // Từ dữ liệu tới hành động: hồ sơ mở từ điểm đau phải tìm được ngay, không chỉ qua Ctrl+K
-      { to: '/cases', label: 'Hồ sơ xử lý', icon: FolderKanban, advanced: true },
       { to: '/live', label: 'Livestream', icon: Radio }
     ]
   },
@@ -55,8 +53,7 @@ export function navFor(owner) {
   const all = NAV.flatMap((g) => g.items);
   const pick = (paths) => paths.map((path) => [...all, ...HIDDEN_PAGES].find((item) => item.to === path));
   if (!owner) return [
-    { group: 'Hằng ngày', hideLabel: true, items: pick(['/dashboard', '/butler', '/feedbacks', '/risk']) },
-    { group: 'Vận hành', icon: FolderKanban, items: pick(['/cases', '/live']) },
+    { group: 'Hằng ngày', hideLabel: true, items: pick(['/dashboard', '/butler', '/feedbacks', '/risk', '/live']) },
     { group: 'Phân tích', icon: ChartColumnBig, items: pick(['/insights', '/analytics', '/reports']) },
     { group: 'Dữ liệu', icon: DatabaseZap, items: pick(['/data', '/trust']) }
   ];
@@ -86,6 +83,8 @@ export const ADMIN_PAGE = {
 };
 
 export const findPage = (pathname) => {
+  // Hồ sơ là màn chi tiết mở từ Cảnh báo, không còn là trang điều hướng độc lập.
+  if (pathname === '/cases') return { to: '/risk', label: 'Chi tiết xử lý', icon: Siren, group: 'Hằng ngày' };
   for (const g of NAV) {
     const item = g.items.find((i) => pathname.startsWith(i.to));
     if (item) return { ...item, group: g.group };
