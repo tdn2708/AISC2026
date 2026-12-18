@@ -1,0 +1,20 @@
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Hugging Face local download cache
+.cache/
+
+# Model weights are stored on Hugging Face and retained locally.
+*.onnx
+*.pt
+*.safetensors

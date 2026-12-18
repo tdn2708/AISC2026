@@ -60,7 +60,7 @@ Every route must use `req.db`, never a global DB handle. The frontend sets `X-Wo
 2. Start `server.js` with the same two env vars.
 3. Afterwards, drop both databases with a script that first checks `db.databaseName` contains `_test`.
 
-Ngoại lệ bảo trì được người dùng cho phép ngày 13/12/2026: sao lưu/xóa kho demo và rà soát toàn bộ nhãn thật bằng Google Gemini + Groq, với số điện thoại/email đã che, số sao và loại sản phẩm. Công cụ `scripts/review_real_labels.js` tách snapshot/review/finalize/apply; lưu lịch sử, nguồn provider/model thực, kiểm bằng chứng trích nguyên văn và bảo vệ `audit_labels`. Nhãn LLM không được ghi thành ViSoBERT hay người duyệt. Bất đồng mở hàng cần duyệt, không tự đổi nhãn người. Không dùng đợt rà soát này làm bằng chứng độ chính xác độc lập hoặc tự huấn luyện trên tập blind test. Bản sao lưu và báo cáo ở thư mục ngoài repo `../model-review/real-only-2026-12-12/`.
+Ngoại lệ bảo trì được người dùng cho phép ngày 13/12/2026: sao lưu/xóa kho demo và rà soát toàn bộ nhãn thật bằng Google Gemini + Groq, với số điện thoại/email đã che, số sao và loại sản phẩm. Công cụ `scripts/review_real_labels.js` tách snapshot/review/finalize/apply; lưu lịch sử, nguồn provider/model thực, kiểm bằng chứng trích nguyên văn và bảo vệ `audit_labels`. Nhãn LLM không được ghi thành ViSoBERT hay người duyệt. Bất đồng mở hàng cần duyệt, không tự đổi nhãn người. Không dùng đợt rà soát này làm bằng chứng độ chính xác độc lập hoặc tự huấn luyện trên tập blind test. Bản sao lưu và báo cáo ở thư mục cục bộ được Git bỏ qua `.local/model-review/real-only-2026-12-12/`.
 
 ### Analysis context, the read path
 

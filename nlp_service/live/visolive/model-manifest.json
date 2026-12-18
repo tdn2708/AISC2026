@@ -1,0 +1,31 @@
+{
+  "source_repo": "LDS-CustomerRadar/ViSoLIVE",
+  "encoder_download_revision": "1d96eb91aeb34b17ea05323f18ec917010dcb689",
+  "files": [
+    {
+      "path": "heads.pt",
+      "bytes": 77105,
+      "sha256": "2535af681301944d75ef7422416f6a79cbe2fa92b142bddd3e752b3ba9af4720"
+    },
+    {
+      "path": "heads.safetensors",
+      "bytes": 74440,
+      "sha256": "7adbb35d11a1141183253f546dbe1170fa62680dfc054d758ec165e0b2144ae6"
+    },
+    {
+      "path": "encoder/model.safetensors",
+      "bytes": 387923576,
+      "sha256": "a9286296c74a005db272c6802b568f1a52dd447421005470f2c9326f1c79e3e7"
+    },
+    {
+      "path": "onnx/model_int8.onnx",
+      "bytes": 133567168,
+      "sha256": "7cbe781ecba32ddd987178c28c4ce1f3bdc18dfe2a7eac403909865027ea468a"
+    },
+    {
+      "path": "onnx/model.onnx",
+      "bytes": 388223639,
+      "sha256": "d237b8080840b3c3185d732239bc12a343d07a5e782e8c83ddb6e29e061983a8"
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+ "base": "uitnlp/visobert",
+ "max_len": 64,
+ "input": "[nganh] binh_luan",
+ "nguong_aspects": [
+  0.45,
+  0.15,
+  0.8,
+  0.4,
+  0.15,
+  0.15,
+  0.55,
+  0.15,
+  0.2,
+  0.3,
+  0.15
+ ],
+ "nguong_aspects_prod": [
+  0.45,
+  0.3,
+  0.55,
+  0.4,
+  0.35,
+  0.3,
+  0.55,
+  0.3,
+  0.35,
+  0.3,
+  0.25
+ ],
+ "nguong_needs_reply": 0.75,
+ "seed": 42,
+ "labels": {
+  "intent": [
+   "ORDER",
+   "QUESTION",
+   "REQUEST",
+   "NEGOTIATE",
+   "COMPLAINT",
+   "PRAISE",
+   "GIVEAWAY",
+   "SOCIAL",
+   "OTHER"
+  ],
+  "aspects": [
+   "PRICE",
+   "PROMOTION",
+   "SIZE_FIT",
+   "VARIANT",
+   "SPEC_MATERIAL",
+   "USAGE",
+   "STOCK",
+   "SHIPPING",
+   "ORDER_PROCESS",
+   "QUALITY_TRUST",
+   "HOST_STREAM"
+  ],
+  "sentiment": [
+   "POS",
+   "NEU",
+   "NEG"
+  ]
+ }
+}
